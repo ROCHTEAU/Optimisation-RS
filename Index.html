@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Optimisation RS — CCS Service Attitude</title>
+
+  <!-- Favicon SVG encodé en data-URI fidèle au logo CCS Service Attitude -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 80'%3E%3Crect width='120' height='80' rx='12' fill='%23FFFFFF'/%3E%3Cpath d='M36 8 C12 16, 4 40, 12 60 C16 70, 24 74, 32 76' fill='none' stroke='%230072C6' stroke-width='4' stroke-linecap='round'/%3E%3Ctext x='62' y='44' font-family='Arial, sans-serif' font-weight='900' font-size='34' fill='%23004A8F' text-anchor='middle' letter-spacing='-1'%3ECCS%3C/text%3E%3Crect x='22' y='52' width='80' height='16' rx='3' fill='%23004A8F'/%3E%3Ctext x='62' y='63.5' font-family='Arial, sans-serif' font-weight='700' font-size='7.2' fill='%23FFFFFF' text-anchor='middle' letter-spacing='0.4'%3ESERVICE ATTITUDE%3C/text%3E%3Cline x1='112' y1='6' x2='112' y2='74' stroke='%230072C6' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E"
+  />
+
+  <!-- Police Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            ccs: {
+              dark: '#003566',
+              primary: '#004A8F',
+              accent: '#0072C6',
+              light: '#E6F1FA',
+              bg: '#F4F7FB',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet.js CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background-color: #F4F7FB;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Personnalisation fine des scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F4F7FB; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    /* Animation d'erreur pour les codes d'accès */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+
+    /* Style des cartes Leaflet */
+    .leaflet-container {
+      font-family: 'Inter', sans-serif;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      min-height: 400px;
+      background-color: #E6EEF6;
+    }
+
+    /* Marqueurs personnalisés */
+    .marker-pin-blue {
+      width: 28px;
+      height: 28px;
+      border-radius: 50% 50% 50% 0;
+      background: #0072C6;
+      border: 3px solid #FFFFFF;
+      transform: rotate(-45deg);
+      box-shadow: 0 3px 10px rgba(0, 74, 143, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .marker-pin-blue::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      background: #FFFFFF;
+      border-radius: 50%;
+    }
+
+    .marker-pin-green {
+      width: 32px;
+      height: 32px;
+      border-radius: 50% 50% 50% 0;
+      background: #16A34A;
+      border: 3px solid #FFFFFF;
+      transform: rotate(-45deg);
+      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .marker-pin-green::after {
+      content: '';
+      width: 10px;
+      height: 10px;
+      background: #FFFFFF;
+      border-radius: 50%;
+    }
+
+    .marker-pin-red {
+      width: 34px;
+      height: 34px;
+      border-radius: 50% 50% 50% 0;
+      background: #DC2626;
+      border: 3px solid #FFFFFF;
+      transform: rotate(-45deg);
+      box-shadow: 0 4px 14px rgba(220, 38, 38, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .marker-pin-red::after {
+      content: '';
+      width: 10px;
+      height: 10px;
+      background: #FFFFFF;
+      border-radius: 50%;
+    }
+
+    .route-tooltip-best {
+      background: #16A34A !important;
+      color: #FFFFFF !important;
+      border: 2px solid #FFFFFF !important;
+      font-weight: 700 !important;
+      border-radius: 8px !important;
+      padding: 4px 8px !important;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.35) !important;
+    }
+    .route-tooltip-best::before {
+      border-top-color: #16A34A !important;
+    }
+
+    .route-tooltip-normal {
+      background: #004A8F !important;
+      color: #FFFFFF !important;
+      border: 1px solid #FFFFFF !important;
+      font-weight: 600 !important;
+      border-radius: 8px !important;
+      padding: 3px 7px !important;
+      box-shadow: 0 3px 8px rgba(0, 74, 143, 0.25) !important;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased h-screen flex flex-col overflow-hidden">
+
+  <!-- =========================================================
+       ÉCRAN DE VERROUILLAGE GLOBAL (saisie à chaque chargement)
+  ========================================================== -->
+  <div id="global-lock-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-[#003566] via-[#004A8F] to-[#0072C6] p-4">
+    <div id="global-lock-card" class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-8 text-center border border-white/20">
+      <!-- Logo SVG CCS Service Attitude -->
+      <div class="flex justify-center mb-5">
+        <svg viewBox="0 0 280 155" class="w-56 h-auto" aria-label="CCS Service Attitude">
+          <path d="M98 14 C36 22, 12 68, 22 108 C30 132, 52 142, 74 146" fill="none" stroke="#0072C6" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M98 14 C122 12, 142 18, 158 30" fill="none" stroke="#004A8F" stroke-width="3.5" stroke-linecap="round" opacity="0.6"/>
+          <text x="148" y="88" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="78" fill="#004A8F" text-anchor="middle" letter-spacing="-3">CCS</text>
+          <rect x="64" y="102" width="168" height="28" rx="4" fill="#004A8F"/>
+          <rect x="64" y="102" width="168" height="6" rx="2" fill="#0072C6" opacity="0.5"/>
+          <text x="148" y="121.5" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="14.5" fill="#FFFFFF" text-anchor="middle" letter-spacing="1.2">SERVICE ATTITUDE</text>
+          <line x1="264" y1="12" x2="264" y2="144" stroke="#0072C6" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <h1 class="text-xl font-bold text-ccs-primary mb-1">Optimisation RS</h1>
+      <p class="text-sm text-slate-500 mb-6">Veuillez saisir le code d'accès pour déverrouiller l'application.</p>
+
+      <form id="global-lock-form" class="space-y-4">
+        <div>
+          <input
+            id="global-pin-input"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="Code d'accès"
+            class="w-full text-center text-2xl tracking-[0.4em] font-bold py-3 px-4 rounded-xl border-2 border-slate-200 focus:border-ccs-accent focus:outline-none focus:ring-4 focus:ring-ccs-accent/15 transition"
+            required
+          />
+          <p id="global-pin-error" class="text-xs text-red-600 font-medium mt-2 hidden">Code d'accès incorrect. Veuillez réessayer.</p>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full bg-ccs-primary hover:bg-ccs-accent text-white font-semibold py-3.5 px-6 rounded-xl shadow-lg shadow-ccs-primary/25 transition flex items-center justify-center gap-2"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+          Déverrouiller l'application
+        </button>
+      </form>
+
+      <div class="mt-6 pt-4 border-t border-slate-100 text-[11px] text-slate-400">
+        Code de test par défaut : <span class="font-semibold text-slate-500">1234</span> • Admin : <span class="font-semibold text-slate-500">9999</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODALE CODE ADMIN
+  ========================================================== -->
+  <div id="admin-auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div id="admin-auth-card" class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 border border-slate-100">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-ccs-light text-ccs-primary flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 1.657-1.343 3-3 3s-3-1.343-3-3 1.343-3 3-3 3 1.343 3 3zm0 0c0 1.657 1.343 3 3 3s3-1.343 3-3-1.343-3-3-3-3 1.343-3 3zm-9 8v-1a4 4 0 014-4h10a4 4 0 014 4v1"/>
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-base font-bold text-slate-800">Accès Administration</h2>
+          <p class="text-xs text-slate-500">Saisissez le code administrateur</p>
+        </div>
+      </div>
+
+      <form id="admin-auth-form" class="space-y-4">
+        <div>
+          <input
+            id="admin-pin-input"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="Code admin"
+            class="w-full text-center text-xl tracking-[0.35em] font-bold py-2.5 px-4 rounded-xl border-2 border-slate-200 focus:border-ccs-accent focus:outline-none focus:ring-4 focus:ring-ccs-accent/15 transition"
+            required
+          />
+          <p id="admin-pin-error" class="text-xs text-red-600 font-medium mt-1.5 hidden">Code administrateur incorrect.</p>
+        </div>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            id="admin-auth-cancel"
+            class="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium text-sm transition"
+          >
+            Annuler
+          </button>
+          <button
+            type="submit"
+            class="flex-1 py-2.5 px-4 rounded-xl bg-ccs-primary hover:bg-ccs-accent text-white font-semibold text-sm shadow transition"
+          >
+            Valider
+          </button>
+        </div>
+      </form>
+      <p class="text-[11px] text-slate-400 text-center mt-3">Code admin par défaut : <span class="font-semibold">9999</span></p>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODALE DE CONFIRMATION DE SUPPRESSION
+  ========================================================== -->
+  <div id="delete-confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 border border-slate-100">
+      <div class="flex items-start gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-800">Confirmer la suppression</h3>
+          <p class="text-sm text-slate-500 mt-1">
+            Voulez-vous vraiment supprimer le lieu <span id="delete-place-name" class="font-semibold text-slate-800"></span> de la liste ?
+          </p>
+        </div>
+      </div>
+
+      <div class="flex gap-2 justify-end mt-5">
+        <button
+          id="delete-cancel-btn"
+          type="button"
+          class="py-2.5 px-5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium text-sm transition"
+        >
+          Annuler
+        </button>
+        <button
+          id="delete-ok-btn"
+          type="button"
+          class="py-2.5 px-6 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm shadow transition"
+        >
+          OK
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       TOAST DE NOTIFICATION
+  ========================================================== -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl">
+    <span id="toast-icon"></span>
+    <span id="toast-message"></span>
+  </div>
+
+  <!-- =========================================================
+       APPLICATION PRINCIPALE
+  ========================================================== -->
+  <div id="app-shell" class="hidden flex-col h-screen w-full overflow-hidden">
+
+    <!-- BARRE DE NAVIGATION SUPÉRIEURE -->
+    <header class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 shrink-0 shadow-sm z-20">
+      <!-- Logo & Titre -->
+      <div class="flex items-center gap-3 min-w-0">
+        <svg viewBox="0 0 280 155" class="h-9 sm:h-10 w-auto shrink-0" aria-label="CCS Service Attitude">
+          <path d="M98 14 C36 22, 12 68, 22 108 C30 132, 52 142, 74 146" fill="none" stroke="#0072C6" stroke-width="5.5" stroke-linecap="round"/>
+          <text x="148" y="88" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="78" fill="#004A8F" text-anchor="middle" letter-spacing="-3">CCS</text>
+          <rect x="64" y="102" width="168" height="28" rx="4" fill="#004A8F"/>
+          <text x="148" y="121.5" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="14.5" fill="#FFFFFF" text-anchor="middle" letter-spacing="1.2">SERVICE ATTITUDE</text>
+          <line x1="264" y1="12" x2="264" y2="144" stroke="#0072C6" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+        <div class="hidden sm:block border-l border-slate-200 pl-3">
+          <h1 class="text-sm sm:text-base font-extrabold text-ccs-primary leading-tight">Optimisation RS</h1>
+          <p class="text-[11px] text-slate-500 leading-tight">Gestion des sites &amp; trajets optimisés</p>
+        </div>
+      </div>
+
+      <!-- Onglets de navigation -->
+      <nav class="flex items-center gap-1.5 sm:gap-2">
+        <button
+          id="nav-opti-btn"
+          type="button"
+          class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-ccs-primary text-white shadow-sm"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+          </svg>
+          <span class="hidden md:inline">Optimisation des déplacements</span>
+          <span class="md:hidden">Optimisation</span>
+        </button>
+
+        <button
+          id="nav-admin-btn"
+          type="button"
+          class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-slate-100 text-slate-700 hover:bg-ccs-light hover:text-ccs-primary"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+          <span>Administration</span>
+        </button>
+
+        <button
+          id="lock-app-btn"
+          type="button"
+          title="Verrouiller l'application"
+          class="px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 border border-slate-200 transition flex items-center gap-1.5"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+          </svg>
+          <span class="hidden lg:inline">Verrouiller</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- =======================================================
+         VUE 1 : OPTIMISATION DES DÉPLACEMENTS (Libre accès)
+    ======================================================== -->
+    <main id="view-opti" class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <!-- Fenêtre verticale gauche : Liste des lieux à cocher -->
+      <aside class="w-full lg:w-80 xl:w-96 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-60 lg:max-h-full shrink-0">
+        <div class="p-3.5 border-b border-slate-100 flex items-center justify-between gap-2 bg-ccs-bg/60">
+          <div>
+            <h2 class="text-sm font-bold text-ccs-primary">Lieux enregistrés</h2>
+            <p class="text-[11px] text-slate-500">Cochez les points de départ à comparer</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="opti-check-all" type="button" class="text-[11px] font-semibold text-ccs-accent hover:underline px-1.5 py-1 rounded">Tout cocher</button>
+            <span class="text-slate-300">|</span>
+            <button id="opti-uncheck-all" type="button" class="text-[11px] font-semibold text-slate-500 hover:underline px-1.5 py-1 rounded">Aucun</button>
+          </div>
+        </div>
+
+        <div id="opti-places-list" class="flex-1 overflow-y-auto p-2.5 space-y-2">
+          <!-- Injecté dynamiquement -->
+        </div>
+
+        <!-- Résumé des trajets en bas du panneau gauche (desktop) -->
+        <div id="opti-results-panel" class="border-t border-slate-200 bg-slate-50 p-3 max-h-56 overflow-y-auto hidden">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Classement des trajets</h3>
+            <span id="opti-results-count" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-ccs-light text-ccs-primary"></span>
+          </div>
+          <div id="opti-results-list" class="space-y-1.5"></div>
+        </div>
+      </aside>
+
+      <!-- Zone droite : Bandeau recherche en haut + Carte en bas -->
+      <section class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <!-- Bandeau de recherche d'adresse cible -->
+        <div class="bg-white border-b border-slate-200 p-3 sm:p-4 shrink-0 z-20">
+          <form id="opti-search-form" class="flex flex-col sm:flex-row gap-2 relative">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-red-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1112 6a2.5 2.5 0 010 5.5z"/>
+              </svg>
+              <input
+                id="opti-search-input"
+                type="text"
+                autocomplete="off"
+                placeholder="Rechercher l'adresse de destination (point rouge)..."
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-ccs-accent focus:ring-4 focus:ring-ccs-accent/15 focus:outline-none text-sm"
+              />
+              <!-- Suggestions autocomplétion -->
+              <div id="opti-suggestions" class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl hidden max-h-60 overflow-y-auto z-50"></div>
+            </div>
+            <button
+              type="submit"
+              class="bg-ccs-primary hover:bg-ccs-accent text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 shrink-0"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+              </svg>
+              Rechercher
+            </button>
+          </form>
+
+          <!-- Légende rapide -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2.5 text-[11px] text-slate-600">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span> Destination recherchée</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-ccs-accent inline-block"></span> Lieux cochés</span>
+            <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded-full bg-green-600 inline-block"></span> Trajet le plus rapide</span>
+            <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded-full bg-ccs-accent inline-block"></span> Autres trajets</span>
+            <span id="opti-loading-indicator" class="hidden ml-auto text-ccs-accent font-semibold">Calcul des itinéraires en cours...</span>
+          </div>
+        </div>
+
+        <!-- Carte Leaflet Optimisation -->
+        <div class="flex-1 relative min-h-[400px]">
+          <div id="opti-map" class="w-full h-full min-h-[400px]"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =======================================================
+         VUE 2 : ADMINISTRATION (Protégée par code admin)
+    ======================================================== -->
+    <main id="view-admin" class="hidden flex-1 flex-col lg:flex-row overflow-hidden">
+      <!-- Fenêtre verticale gauche : Liste des lieux sauvegardés avec Supprimer -->
+      <aside class="w-full lg:w-80 xl:w-96 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-60 lg:max-h-full shrink-0">
+        <div class="p-3.5 border-b border-slate-100 bg-ccs-bg/60 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-ccs-primary">Base des lieux</h2>
+            <p class="text-[11px] text-slate-500">Liste sauvegardée dans l'application</p>
+          </div>
+          <span id="admin-places-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-ccs-primary text-white">0</span>
+        </div>
+
+        <div id="admin-places-list" class="flex-1 overflow-y-auto p-2.5 space-y-2">
+          <!-- Injecté dynamiquement -->
+        </div>
+      </aside>
+
+      <!-- Zone droite : Bandeau recherche + Carte + Bandeau validation en bas -->
+      <section class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <!-- Bandeau de recherche d'adresse en haut -->
+        <div class="bg-white border-b border-slate-200 p-3 sm:p-4 shrink-0 z-20">
+          <form id="admin-search-form" class="flex flex-col sm:flex-row gap-2 relative">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-ccs-accent absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+              </svg>
+              <input
+                id="admin-search-input"
+                type="text"
+                autocomplete="off"
+                placeholder="Rechercher un lieu ou une adresse exacte..."
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-ccs-accent focus:ring-4 focus:ring-ccs-accent/15 focus:outline-none text-sm"
+              />
+              <!-- Suggestions autocomplétion -->
+              <div id="admin-suggestions" class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl hidden max-h-60 overflow-y-auto z-50"></div>
+            </div>
+            <button
+              type="submit"
+              class="bg-ccs-primary hover:bg-ccs-accent text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 shrink-0"
+            >
+              Rechercher
+            </button>
+          </form>
+          <p class="text-[11px] text-slate-500 mt-1.5">Astuce : vous pouvez aussi cliquer sur la carte ou déplacer le marqueur bleu pour ajuster la position exacte.</p>
+        </div>
+
+        <!-- Carte Leaflet Admin -->
+        <div class="flex-1 relative min-h-[400px]">
+          <div id="admin-map" class="w-full h-full min-h-[400px]"></div>
+        </div>
+
+        <!-- Bandeau bas : Nom du lieu + Adresse sélectionnée + Bouton Valider -->
+        <div class="bg-white border-t border-slate-200 p-3 sm:p-4 shrink-0 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] z-20">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div class="md:col-span-4">
+              <label for="admin-place-name" class="block text-xs font-bold text-slate-700 mb-1">Nom du lieu *</label>
+              <input
+                id="admin-place-name"
+                type="text"
+                placeholder="Ex : Agence Aizenay, Dépôt Nord..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-ccs-accent focus:ring-4 focus:ring-ccs-accent/15 focus:outline-none text-sm"
+              />
+            </div>
+
+            <div class="md:col-span-5">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Adresse exacte sélectionnée</label>
+              <div id="admin-selected-address" class="w-full px-3.5 py-2.5 rounded-xl bg-ccs-bg border border-slate-200 text-sm text-slate-600 truncate">
+                Aucun lieu sélectionné pour le moment
+              </div>
+            </div>
+
+            <div class="md:col-span-3">
+              <button
+                id="admin-save-place-btn"
+                type="button"
+                class="w-full bg-ccs-primary hover:bg-ccs-accent text-white font-semibold text-sm py-2.5 px-4 rounded-xl shadow-md shadow-ccs-primary/20 transition flex items-center justify-center gap-2"
+              >
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                </svg>
+                Valider et enregistrer
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       LOGIQUE JAVASCRIPT DE L'APPLICATION
+  ========================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================
+      // CONFIGURATION & ÉTAT GLOBAL
+      // =====================================================
+      const APP_CODE = '1234';
+      const ADMIN_CODE = '9999';
+      const STORAGE_KEY = 'optimisation_rs_places_v1';
+
+      // Lieux d'exemple en Vendée (autour d'Aizenay) si la liste est vide au premier lancement
+      const DEFAULT_PLACES = [
+        {
+          id: 'default-1',
+          name: 'CCS — Aizenay (Siège)',
+          address: 'Aizenay, 85190, Vendée, France',
+          lat: 46.7399,
+          lng: -1.6085
+        },
+        {
+          id: 'default-2',
+          name: 'Base La Roche-sur-Yon',
+          address: 'Place Napoléon, 85000 La Roche-sur-Yon, France',
+          lat: 46.6705,
+          lng: -1.4264
+        },
+        {
+          id: 'default-3',
+          name: 'Point Challans',
+          address: 'Challans, 85300, Vendée, France',
+          lat: 46.8469,
+          lng: -1.8789
+        }
+      ];
+
+      let places = [];
+      let checkedPlaceIds = new Set();
+      let isAdminUnlocked = false;
+      let pendingDeleteId = null;
+
+      // État Admin
+      let adminMap = null;
+      let adminMarker = null;
+      let adminSelectedLocation = null; // { address, lat, lng }
+
+      // État Optimisation
+      let optiMap = null;
+      let optiTargetLocation = null; // { address, lat, lng }
+      let optiTargetMarker = null;
+      let optiPlaceMarkers = [];
+      let optiRouteLayers = [];
+
+      // =====================================================
+      // UTILITAIRES
+      // =====================================================
+      function loadPlaces() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              places = parsed;
+            }
+          } else {
+            places = [...DEFAULT_PLACES];
+            savePlaces();
+          }
+        } catch (err) {
+          console.error('Erreur lecture localStorage:', err);
+          places = [...DEFAULT_PLACES];
+        }
+        // Par défaut, cocher tous les lieux dans Optimisation
+        checkedPlaceIds = new Set(places.map(p => p.id));
+      }
+
+      function savePlaces() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(places));
+        } catch (err) {
+          console.error('Erreur sauvegarde localStorage:', err);
+        }
+      }
+
+      let toastTimer = null;
+      function showToast(message, type = 'info') {
+        const toast = document.getElementById('toast');
+        const msgEl = document.getElementById('toast-message');
+        const iconEl = document.getElementById('toast-icon');
+
+        msgEl.textContent = message;
+        if (type === 'success') {
+          toast.className = 'fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-green-600 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl';
+          iconEl.textContent = '✓';
+        } else if (type === 'error') {
+          toast.className = 'fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-red-600 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl';
+          iconEl.textContent = '⚠';
+        } else {
+          toast.className = 'fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-ccs-primary text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl';
+          iconEl.textContent = 'ℹ';
+        }
+
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 3200);
+      }
+
+      function formatDuration(seconds) {
+        const mins = Math.round(seconds / 60);
+        if (mins < 60) return `${mins} min`;
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        return m > 0 ? `${h} h ${m} min` : `${h} h`;
+      }
+
+      function formatDistance(meters) {
+        const km = meters / 1000;
+        return km >= 10 ? `${km.toFixed(1)} km` : `${km.toFixed(2)} km`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Calcul distance à vol d'oiseau (Haversine) pour fallback réseau
+      function haversineMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) ** 2 +
+          Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+          Math.sin(dLon / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      // Icônes Leaflet personnalisées
+      function createPinIcon(colorClass, size = [28, 28]) {
+        return L.divIcon({
+          className: '',
+          html: `<div class="${colorClass}"></div>`,
+          iconSize: size,
+          iconAnchor: [size[0] / 2, size[1]],
+          popupAnchor: [0, -size[1]]
+        });
+      }
+
+      // Fonds de carte fiables sans clé API (CartoDB Voyager par défaut)
+      function createBaseLayers() {
+        return {
+          'CartoDB Voyager (Clair)': L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            subdomains: 'abcd',
+            maxZoom: 20
+          }),
+          'OpenStreetMap': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19
+          }),
+          'Esri Satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19
+          }),
+          'CartoDB Positron (Épuré)': L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            subdomains: 'abcd',
+            maxZoom: 20
+          })
+        };
+      }
+
+      // Lien direct Google Maps pour un lieu ou un itinéraire
+      function getGoogleMapsPlaceUrl(lat, lng) {
+        return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+      }
+
+      function getGoogleMapsDirUrl(fromLat, fromLng, toLat, toLng) {
+        return `https://www.google.com/maps/dir/?api=1&origin=${fromLat},${fromLng}&destination=${toLat},${toLng}`;
+      }
+
+      // Redimensionnement sécurisé des cartes
+      function refreshVisibleMaps() {
+        setTimeout(() => {
+          if (optiMap && !viewOpti.classList.contains('hidden')) {
+            optiMap.invalidateSize();
+          }
+          if (adminMap && !viewAdmin.classList.contains('hidden')) {
+            adminMap.invalidateSize();
+          }
+        }, 150);
+      }
+
+      window.addEventListener('resize', refreshVisibleMaps);
+
+      // =====================================================
+      // API NOMINATIM (Recherche d'adresses & géocodage inverse)
+      // =====================================================
+      async function searchAddressNominatim(query) {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=fr&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url, { headers: { 'Accept-Language': 'fr' } });
+        if (!res.ok) throw new Error('Erreur Nominatim');
+        return await res.json();
+      }
+
+      async function reverseGeocode(lat, lng) {
+        try {
+          const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`;
+          const res = await fetch(url, { headers: { 'Accept-Language': 'fr' } });
+          if (!res.ok) return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+          const data = await res.json();
+          return data.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        } catch {
+          return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        }
+      }
+
+      // =====================================================
+      // VERROUILLAGE GLOBAL & NAVIGATION
+      // =====================================================
+      const globalLockScreen = document.getElementById('global-lock-screen');
+      const globalLockCard = document.getElementById('global-lock-card');
+      const globalLockForm = document.getElementById('global-lock-form');
+      const globalPinInput = document.getElementById('global-pin-input');
+      const globalPinError = document.getElementById('global-pin-error');
+      const appShell = document.getElementById('app-shell');
+
+      globalLockForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (globalPinInput.value.trim() === APP_CODE) {
+          globalPinError.classList.add('hidden');
+          globalPinInput.value = '';
+          globalLockScreen.classList.add('hidden');
+          appShell.classList.remove('hidden');
+          appShell.classList.add('flex');
+          initOptiMap();
+          renderPlacesLists();
+          refreshVisibleMaps();
+        } else {
+          globalPinError.classList.remove('hidden');
+          globalLockCard.classList.remove('animate-shake');
+          void globalLockCard.offsetWidth;
+          globalLockCard.classList.add('animate-shake');
+          globalPinInput.select();
+        }
+      });
+
+      document.getElementById('lock-app-btn').addEventListener('click', () => {
+        isAdminUnlocked = false;
+        switchTab('opti');
+        appShell.classList.add('hidden');
+        appShell.classList.remove('flex');
+        globalLockScreen.classList.remove('hidden');
+        globalPinInput.value = '';
+        globalPinInput.focus();
+      });
+
+      // Navigation entre les 2 parties
+      const navOptiBtn = document.getElementById('nav-opti-btn');
+      const navAdminBtn = document.getElementById('nav-admin-btn');
+      const viewOpti = document.getElementById('view-opti');
+      const viewAdmin = document.getElementById('view-admin');
+
+      function switchTab(tab) {
+        if (tab === 'opti') {
+          viewOpti.classList.remove('hidden');
+          viewOpti.classList.add('flex');
+          viewAdmin.classList.add('hidden');
+          viewAdmin.classList.remove('flex');
+
+          navOptiBtn.className = 'px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-ccs-primary text-white shadow-sm';
+          navAdminBtn.className = 'px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-slate-100 text-slate-700 hover:bg-ccs-light hover:text-ccs-primary';
+
+          refreshVisibleMaps();
+        } else {
+          viewAdmin.classList.remove('hidden');
+          viewAdmin.classList.add('flex');
+          viewOpti.classList.add('hidden');
+          viewOpti.classList.remove('flex');
+
+          navAdminBtn.className = 'px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-ccs-primary text-white shadow-sm';
+          navOptiBtn.className = 'px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-slate-100 text-slate-700 hover:bg-ccs-light hover:text-ccs-primary';
+
+          initAdminMap();
+          refreshVisibleMaps();
+        }
+      }
+
+      navOptiBtn.addEventListener('click', () => switchTab('opti'));
+
+      // Modale authentification Admin
+      const adminAuthModal = document.getElementById('admin-auth-modal');
+      const adminAuthCard = document.getElementById('admin-auth-card');
+      const adminAuthForm = document.getElementById('admin-auth-form');
+      const adminPinInput = document.getElementById('admin-pin-input');
+      const adminPinError = document.getElementById('admin-pin-error');
+
+      navAdminBtn.addEventListener('click', () => {
+        if (isAdminUnlocked) {
+          switchTab('admin');
+        } else {
+          adminPinError.classList.add('hidden');
+          adminPinInput.value = '';
+          adminAuthModal.classList.remove('hidden');
+          adminAuthModal.classList.add('flex');
+          setTimeout(() => adminPinInput.focus(), 50);
+        }
+      });
+
+      document.getElementById('admin-auth-cancel').addEventListener('click', () => {
+        adminAuthModal.classList.add('hidden');
+        adminAuthModal.classList.remove('flex');
+      });
+
+      adminAuthForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (adminPinInput.value.trim() === ADMIN_CODE) {
+          isAdminUnlocked = true;
+          adminAuthModal.classList.add('hidden');
+          adminAuthModal.classList.remove('flex');
+          switchTab('admin');
+          showToast('Mode Administration déverrouillé', 'success');
+        } else {
+          adminPinError.classList.remove('hidden');
+          adminAuthCard.classList.remove('animate-shake');
+          void adminAuthCard.offsetWidth;
+          adminAuthCard.classList.add('animate-shake');
+          adminPinInput.select();
+        }
+      });
+
+      // =====================================================
+      // RENDU DES LISTES DE LIEUX (Admin + Optimisation)
+      // =====================================================
+      function renderPlacesLists() {
+        renderAdminPlacesList();
+        renderOptiPlacesList();
+      }
+
+      function renderAdminPlacesList() {
+        const container = document.getElementById('admin-places-list');
+        const countBadge = document.getElementById('admin-places-count');
+        countBadge.textContent = places.length;
+
+        if (places.length === 0) {
+          container.innerHTML = `<div class="text-center py-8 px-4 text-xs text-slate-400">Aucun lieu enregistré.<br/>Recherchez une adresse à droite pour commencer.</div>`;
+          return;
+        }
+
+        container.innerHTML = places.map(place => `
+          <div class="group bg-white border border-slate-200 hover:border-ccs-accent/50 rounded-xl p-3 transition shadow-sm flex items-start justify-between gap-2">
+            <div class="min-w-0 cursor-pointer flex-1" data-focus-id="${escapeHtml(place.id)}">
+              <div class="text-sm font-bold text-ccs-primary truncate">${escapeHtml(place.name)}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(place.address)}</div>
+              <a
+                href="${getGoogleMapsPlaceUrl(place.lat, place.lng)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                onclick="event.stopPropagation()"
+                class="inline-flex items-center gap-1 text-[10px] font-semibold text-ccs-accent hover:underline mt-1.5"
+              >
+                Ouvrir dans Google Maps ↗
+              </a>
+            </div>
+            <button
+              type="button"
+              data-delete-id="${escapeHtml(place.id)}"
+              title="Supprimer ce lieu"
+              class="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition shrink-0"
+            >
+              <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+              </svg>
+            </button>
+          </div>
+        `).join('');
+
+        // Clic sur un lieu -> centrer la carte admin
+        container.querySelectorAll('[data-focus-id]').forEach(el => {
+          el.addEventListener('click', () => {
+            const p = places.find(x => x.id === el.getAttribute('data-focus-id'));
+            if (p && adminMap) {
+              setAdminMarker(p.lat, p.lng, p.address);
+              adminMap.setView([p.lat, p.lng], 15);
+            }
+          });
+        });
+
+        // Clic sur supprimer -> modale de confirmation
+        container.querySelectorAll('[data-delete-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openDeleteModal(btn.getAttribute('data-delete-id'));
+          });
+        });
+      }
+
+      function renderOptiPlacesList() {
+        const container = document.getElementById('opti-places-list');
+        if (places.length === 0) {
+          container.innerHTML = `<div class="text-center py-8 px-4 text-xs text-slate-400">Aucun lieu disponible.<br/>Ajoutez des lieux depuis l'onglet Administration.</div>`;
+          return;
+        }
+
+        container.innerHTML = places.map(place => {
+          const isChecked = checkedPlaceIds.has(place.id);
+          return `
+            <label class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition shadow-sm ${isChecked ? 'bg-ccs-light/50 border-ccs-accent/50' : 'bg-white border-slate-200 hover:border-slate-300'}">
+              <input
+                type="checkbox"
+                data-check-id="${escapeHtml(place.id)}"
+                ${isChecked ? 'checked' : ''}
+                class="mt-0.5 w-4 h-4 rounded accent-[#004A8F] cursor-pointer shrink-0"
+              />
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-bold text-slate-800 truncate">${escapeHtml(place.name)}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(place.address)}</div>
+                <a
+                  href="${getGoogleMapsPlaceUrl(place.lat, place.lng)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onclick="event.stopPropagation()"
+                  class="inline-flex items-center gap-1 text-[10px] font-semibold text-ccs-accent hover:underline mt-1"
+                >
+                  Google Maps ↗
+                </a>
+              </div>
+            </label>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-check-id]').forEach(cb => {
+          cb.addEventListener('change', () => {
+            const id = cb.getAttribute('data-check-id');
+            if (cb.checked) checkedPlaceIds.add(id);
+            else checkedPlaceIds.delete(id);
+            renderOptiPlacesList();
+            updateOptiMapAndRoutes();
+          });
+        });
+      }
+
+      document.getElementById('opti-check-all').addEventListener('click', () => {
+        checkedPlaceIds = new Set(places.map(p => p.id));
+        renderOptiPlacesList();
+        updateOptiMapAndRoutes();
+      });
+
+      document.getElementById('opti-uncheck-all').addEventListener('click', () => {
+        checkedPlaceIds.clear();
+        renderOptiPlacesList();
+        updateOptiMapAndRoutes();
+      });
+
+      // =====================================================
+      // MODALE DE SUPPRESSION
+      // =====================================================
+      const deleteModal = document.getElementById('delete-confirm-modal');
+      const deletePlaceNameEl = document.getElementById('delete-place-name');
+
+      function openDeleteModal(id) {
+        const place = places.find(p => p.id === id);
+        if (!place) return;
+        pendingDeleteId = id;
+        deletePlaceNameEl.textContent = `"${place.name}"`;
+        deleteModal.classList.remove('hidden');
+        deleteModal.classList.add('flex');
+      }
+
+      document.getElementById('delete-cancel-btn').addEventListener('click', () => {
+        pendingDeleteId = null;
+        deleteModal.classList.add('hidden');
+        deleteModal.classList.remove('flex');
+      });
+
+      document.getElementById('delete-ok-btn').addEventListener('click', () => {
+        if (pendingDeleteId) {
+          places = places.filter(p => p.id !== pendingDeleteId);
+          checkedPlaceIds.delete(pendingDeleteId);
+          savePlaces();
+          renderPlacesLists();
+          updateOptiMapAndRoutes();
+          showToast('Lieu supprimé avec succès', 'success');
+        }
+        pendingDeleteId = null;
+        deleteModal.classList.add('hidden');
+        deleteModal.classList.remove('flex');
+      });
+
+      // =====================================================
+      // CARTE & LOGIQUE ADMINISTRATION
+      // =====================================================
+      function initAdminMap() {
+        if (adminMap) return;
+        const baseLayers = createBaseLayers();
+        adminMap = L.map('admin-map', {
+          layers: [baseLayers['CartoDB Voyager (Clair)']]
+        }).setView([46.7399, -1.6085], 11);
+
+        L.control.layers(baseLayers, null, { position: 'topright' }).addTo(adminMap);
+
+        adminMap.on('click', async (e) => {
+          const { lat, lng } = e.latlng;
+          setAdminMarker(lat, lng, 'Recherche de l’adresse...');
+          const addr = await reverseGeocode(lat, lng);
+          setAdminMarker(lat, lng, addr);
+        });
+      }
+
+      function setAdminMarker(lat, lng, address) {
+        adminSelectedLocation = { lat, lng, address };
+        document.getElementById('admin-selected-address').textContent = address;
+        document.getElementById('admin-selected-address').title = address;
+
+        if (!adminMarker) {
+          adminMarker = L.marker([lat, lng], {
+            draggable: true,
+            icon: createPinIcon('marker-pin-blue', [28, 28])
+          }).addTo(adminMap);
+
+          adminMarker.on('dragend', async () => {
+            const pos = adminMarker.getLatLng();
+            document.getElementById('admin-selected-address').textContent = 'Mise à jour de l’adresse...';
+            const addr = await reverseGeocode(pos.lat, pos.lng);
+            adminSelectedLocation = { lat: pos.lat, lng: pos.lng, address: addr };
+            document.getElementById('admin-selected-address').textContent = addr;
+          });
+        } else {
+          adminMarker.setLatLng([lat, lng]);
+        }
+        adminMarker.bindPopup(`<div class="text-xs font-semibold">${escapeHtml(address)}</div>`).openPopup();
+      }
+
+      // Recherche d'adresse Admin avec suggestions
+      const adminSearchForm = document.getElementById('admin-search-form');
+      const adminSearchInput = document.getElementById('admin-search-input');
+      const adminSuggestions = document.getElementById('admin-suggestions');
+
+      adminSearchForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const q = adminSearchInput.value.trim();
+        if (!q) return;
+        try {
+          const results = await searchAddressNominatim(q);
+          if (results.length === 0) {
+            adminSuggestions.innerHTML = `<div class="p-3 text-xs text-slate-500">Aucun résultat trouvé.</div>`;
+            adminSuggestions.classList.remove('hidden');
+            return;
+          }
+          renderSuggestions(adminSuggestions, results, (item) => {
+            const lat = parseFloat(item.lat);
+            const lng = parseFloat(item.lon);
+            adminSearchInput.value = item.display_name;
+            adminSuggestions.classList.add('hidden');
+            setAdminMarker(lat, lng, item.display_name);
+            adminMap.setView([lat, lng], 16);
+          });
+        } catch {
+          showToast('Impossible de contacter le service de recherche d’adresses.', 'error');
+        }
+      });
+
+      // Validation et enregistrement d'un nouveau lieu
+      document.getElementById('admin-save-place-btn').addEventListener('click', () => {
+        const nameInput = document.getElementById('admin-place-name');
+        const name = nameInput.value.trim();
+        if (!name) {
+          showToast('Veuillez saisir un nom pour ce lieu.', 'error');
+          nameInput.focus();
+          return;
+        }
+        if (!adminSelectedLocation) {
+          showToast('Veuillez rechercher ou cliquer un lieu sur la carte.', 'error');
+          return;
+        }
+
+        const newPlace = {
+          id: 'place-' + Date.now(),
+          name,
+          address: adminSelectedLocation.address,
+          lat: adminSelectedLocation.lat,
+          lng: adminSelectedLocation.lng
+        };
+
+        places.push(newPlace);
+        checkedPlaceIds.add(newPlace.id);
+        savePlaces();
+        renderPlacesLists();
+        updateOptiMapAndRoutes();
+
+        // Réinitialisation du champ nom
+        nameInput.value = '';
+        showToast(`"${name}" enregistré dans la liste !`, 'success');
+      });
+
+      // =====================================================
+      // CARTE & LOGIQUE OPTIMISATION DES DÉPLACEMENTS
+      // =====================================================
+      function initOptiMap() {
+        if (optiMap) return;
+        const baseLayers = createBaseLayers();
+        optiMap = L.map('opti-map', {
+          layers: [baseLayers['CartoDB Voyager (Clair)']]
+        }).setView([46.7399, -1.6085], 11);
+
+        L.control.layers(baseLayers, null, { position: 'topright' }).addTo(optiMap);
+
+        updateOptiMapAndRoutes();
+      }
+
+      const optiSearchForm = document.getElementById('opti-search-form');
+      const optiSearchInput = document.getElementById('opti-search-input');
+      const optiSuggestions = document.getElementById('opti-suggestions');
+
+      optiSearchForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const q = optiSearchInput.value.trim();
+        if (!q) return;
+        try {
+          const results = await searchAddressNominatim(q);
+          if (results.length === 0) {
+            optiSuggestions.innerHTML = `<div class="p-3 text-xs text-slate-500">Aucun résultat trouvé.</div>`;
+            optiSuggestions.classList.remove('hidden');
+            return;
+          }
+          renderSuggestions(optiSuggestions, results, (item) => {
+            const lat = parseFloat(item.lat);
+            const lng = parseFloat(item.lon);
+            optiSearchInput.value = item.display_name;
+            optiSuggestions.classList.add('hidden');
+            optiTargetLocation = { lat, lng, address: item.display_name };
+            updateOptiMapAndRoutes();
+          });
+        } catch {
+          showToast('Impossible de contacter le service de recherche d’adresses.', 'error');
+        }
+      });
+
+      // Fermer les menus de suggestions au clic extérieur
+      document.addEventListener('click', (e) => {
+        if (!adminSearchForm.contains(e.target)) adminSuggestions.classList.add('hidden');
+        if (!optiSearchForm.contains(e.target)) optiSuggestions.classList.add('hidden');
+      });
+
+      function renderSuggestions(container, items, onSelect) {
+        container.innerHTML = items.map((item, idx) => `
+          <button
+            type="button"
+            data-idx="${idx}"
+            class="w-full text-left px-3.5 py-2.5 text-xs hover:bg-ccs-light text-slate-700 border-b border-slate-100 last:border-b-0 transition"
+          >
+            ${escapeHtml(item.display_name)}
+          </button>
+        `).join('');
+        container.classList.remove('hidden');
+
+        container.querySelectorAll('button[data-idx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const item = items[parseInt(btn.getAttribute('data-idx'), 10)];
+            onSelect(item);
+          });
+        });
+      }
+
+      // Calcul d'itinéraire via OSRM (avec fallback automatique)
+      async function fetchRoute(fromPlace, toLocation) {
+        const url = `https://router.project-osrm.org/route/v1/driving/${fromPlace.lng},${fromPlace.lat};${toLocation.lng},${toLocation.lat}?overview=full&geometries=geojson`;
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('OSRM error');
+          const data = await res.json();
+          if (data.routes && data.routes.length > 0) {
+            const r = data.routes[0];
+            return {
+              place: fromPlace,
+              distance: r.distance,
+              duration: r.duration,
+              coords: r.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+              estimated: false
+            };
+          }
+          throw new Error('No route');
+        } catch {
+          // Fallback estimation routière (vol d'oiseau x 1.3 à 60 km/h)
+          const airDist = haversineMeters(fromPlace.lat, fromPlace.lng, toLocation.lat, toLocation.lng);
+          const roadDist = airDist * 1.3;
+          const duration = (roadDist / 1000) / 60 * 3600;
+          return {
+            place: fromPlace,
+            distance: roadDist,
+            duration,
+            coords: [[fromPlace.lat, fromPlace.lng], [toLocation.lat, toLocation.lng]],
+            estimated: true
+          };
+        }
+      }
+
+      async function updateOptiMapAndRoutes() {
+        if (!optiMap) return;
+
+        // Nettoyer anciens marqueurs et trajets
+        optiPlaceMarkers.forEach(m => optiMap.removeLayer(m));
+        optiPlaceMarkers = [];
+        optiRouteLayers.forEach(l => optiMap.removeLayer(l));
+        optiRouteLayers = [];
+        if (optiTargetMarker) {
+          optiMap.removeLayer(optiTargetMarker);
+          optiTargetMarker = null;
+        }
+
+        const resultsPanel = document.getElementById('opti-results-panel');
+        const resultsList = document.getElementById('opti-results-list');
+        const resultsCount = document.getElementById('opti-results-count');
+        const loadingInd = document.getElementById('opti-loading-indicator');
+
+        const selectedPlaces = places.filter(p => checkedPlaceIds.has(p.id));
+        const boundsPoints = [];
+
+        // Marqueur destination (ROUGE)
+        if (optiTargetLocation) {
+          optiTargetMarker = L.marker([optiTargetLocation.lat, optiTargetLocation.lng], {
+            icon: createPinIcon('marker-pin-red', [34, 34]),
+            zIndexOffset: 1000
+          }).addTo(optiMap);
+          optiTargetMarker.bindPopup(`
+            <div class="text-xs">
+              <div class="font-bold text-red-600 mb-0.5">Destination recherchée</div>
+              <div>${escapeHtml(optiTargetLocation.address)}</div>
+            </div>
+          `);
+          boundsPoints.push([optiTargetLocation.lat, optiTargetLocation.lng]);
+        }
+
+        // Si pas de destination recherchée, afficher simplement les lieux cochés en bleu
+        if (!optiTargetLocation || selectedPlaces.length === 0) {
+          selectedPlaces.forEach(p => {
+            const m = L.marker([p.lat, p.lng], {
+              icon: createPinIcon('marker-pin-blue', [28, 28])
+            }).addTo(optiMap);
+            m.bindPopup(`<div class="text-xs"><div class="font-bold text-ccs-primary">${escapeHtml(p.name)}</div><div>${escapeHtml(p.address)}</div></div>`);
+            optiPlaceMarkers.push(m);
+            boundsPoints.push([p.lat, p.lng]);
+          });
+
+          resultsPanel.classList.add('hidden');
+          if (boundsPoints.length === 1) optiMap.setView(boundsPoints[0], 14);
+          else if (boundsPoints.length > 1) optiMap.fitBounds(boundsPoints, { padding: [50, 50] });
+          return;
+        }
+
+        // Calcul de tous les trajets vers la destination
+        loadingInd.classList.remove('hidden');
+        const routeResults = await Promise.all(selectedPlaces.map(p => fetchRoute(p, optiTargetLocation)));
+        loadingInd.classList.add('hidden');
+
+        // Tri par durée croissante (le plus rapide en premier)
+        routeResults.sort((a, b) => a.duration - b.duration);
+
+        // Dessiner d'abord les trajets normaux (bleu), puis le plus court (vert) au-dessus
+        for (let i = routeResults.length - 1; i >= 0; i--) {
+          const r = routeResults[i];
+          const isBest = i === 0;
+
+          const line = L.polyline(r.coords, {
+            color: isBest ? '#16A34A' : '#0072C6',
+            weight: isBest ? 6 : 4,
+            opacity: isBest ? 0.95 : 0.72,
+            dashArray: r.estimated ? '8, 8' : null
+          }).addTo(optiMap);
+
+          // Tooltip au milieu du trajet
+          const midIdx = Math.floor(r.coords.length / 2);
+          const midPoint = r.coords[midIdx];
+          const tooltipHtml = `${isBest ? '★ ' : ''}${escapeHtml(r.place.name)} : ${formatDuration(r.duration)} (${formatDistance(r.distance)})`;
+
+          const tooltip = L.tooltip({
+            permanent: true,
+            direction: 'center',
+            className: isBest ? 'route-tooltip-best' : 'route-tooltip-normal'
+          })
+            .setLatLng(midPoint)
+            .setContent(tooltipHtml);
+
+          line.bindTooltip(tooltip);
+          optiRouteLayers.push(line);
+
+          // Marqueur du lieu
+          const marker = L.marker([r.place.lat, r.place.lng], {
+            icon: createPinIcon(isBest ? 'marker-pin-green' : 'marker-pin-blue', isBest ? [32, 32] : [28, 28]),
+            zIndexOffset: isBest ? 900 : 500
+          }).addTo(optiMap);
+
+          marker.bindPopup(`
+            <div class="text-xs">
+              <div class="font-bold ${isBest ? 'text-green-600' : 'text-ccs-primary'}">${isBest ? '★ Plus rapide — ' : ''}${escapeHtml(r.place.name)}</div>
+              <div class="text-slate-600 mt-0.5">${escapeHtml(r.place.address)}</div>
+              <div class="mt-1.5 font-semibold">Durée : ${formatDuration(r.duration)} • Distance : ${formatDistance(r.distance)}</div>
+              <a href="${getGoogleMapsDirUrl(r.place.lat, r.place.lng, optiTargetLocation.lat, optiTargetLocation.lng)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-1.5 text-ccs-accent font-semibold hover:underline">Itinéraire Google Maps ↗</a>
+            </div>
+          `);
+          optiPlaceMarkers.push(marker);
+          boundsPoints.push([r.place.lat, r.place.lng]);
+        }
+
+        // Afficher le panneau récapitulatif classé
+        resultsPanel.classList.remove('hidden');
+        resultsCount.textContent = `${routeResults.length} trajet${routeResults.length > 1 ? 's' : ''}`;
+        resultsList.innerHTML = routeResults.map((r, idx) => {
+          const isBest = idx === 0;
+          return `
+            <div class="rounded-xl p-2.5 border text-xs flex items-center justify-between gap-2 ${isBest ? 'bg-green-50 border-green-500 text-green-900' : 'bg-white border-slate-200 text-slate-700'}">
+              <div class="min-w-0">
+                <div class="font-bold truncate">${isBest ? '★ ' : ''}${escapeHtml(r.place.name)}</div>
+                <div class="text-[10px] opacity-75">${r.estimated ? 'Estimation' : 'Trajet routier'}</div>
+                <a
+                  href="${getGoogleMapsDirUrl(r.place.lat, r.place.lng, optiTargetLocation.lat, optiTargetLocation.lng)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 text-[10px] font-semibold ${isBest ? 'text-green-700' : 'text-ccs-accent'} hover:underline mt-0.5"
+                >
+                  Google Maps ↗
+                </a>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="font-extrabold ${isBest ? 'text-green-700' : 'text-ccs-primary'}">${formatDuration(r.duration)}</div>
+                <div class="text-[10px] font-medium">${formatDistance(r.distance)}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (boundsPoints.length > 1) {
+          optiMap.fitBounds(boundsPoints, { padding: [55, 55] });
+        }
+      }
+
+      // Initialisation au chargement
+      loadPlaces();
+      globalPinInput.focus();
+    })();
+  </script>
+</body>
+</html>
