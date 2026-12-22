@@ -650,20 +650,20 @@ function doPost(e) {
       <section class="flex-1 flex flex-col min-w-0 overflow-hidden">
         <!-- Bandeau de recherche d'adresse cible -->
         <div class="bg-white border-b border-slate-200 p-3 sm:p-4 shrink-0 z-20">
-          <form id="opti-search-form" class="flex flex-col sm:flex-row gap-2 relative">
+          <form id="admin-search-form" class="flex flex-col sm:flex-row gap-2 relative">
             <div class="relative flex-1">
-              <svg class="w-4 h-4 text-red-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="currentColor" viewBox="0 0 24 24">
+              <svg class="w-4 h-4 text-ccs-accent absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1112 6a2.5 2.5 0 010 5.5z"/>
               </svg>
               <input
-                id="opti-search-input"
+                id="admin-search-input"
                 type="text"
                 autocomplete="off"
-                placeholder="Rechercher l'adresse de destination (point rouge)..."
+                placeholder="Rechercher une adresse exacte sur la carte..."
                 class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-ccs-accent focus:ring-4 focus:ring-ccs-accent/15 focus:outline-none text-sm"
               />
               <!-- Suggestions autocomplétion -->
-              <div id="opti-suggestions" class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl hidden max-h-60 overflow-y-auto z-50"></div>
+              <div id="admin-suggestions" class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl hidden max-h-60 overflow-y-auto z-50"></div>
             </div>
             <button
               type="submit"
@@ -675,109 +675,38 @@ function doPost(e) {
               Rechercher
             </button>
           </form>
+        </div>
 
-          <!-- Légende rapide -->
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2.5 text-[11px] text-slate-600">
-            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span> Destination recherchée</span>
-            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-ccs-accent inline-block"></span> Lieux cochés</span>
-            <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded-full bg-green-600 inline-block"></span> Trajet le plus rapide</span>
-            <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded-full bg-ccs-accent inline-block"></span> Autres trajets</span>
-            <span id="opti-loading-indicator" class="hidden ml-auto text-ccs-accent font-semibold">Calcul des itinéraires en cours...</span>
+        <!-- Carte Leaflet Administration -->
+        <div class="flex-1 relative min-h-[360px]">
+          <div id="admin-map" class="w-full h-full min-h-[360px]"></div>
+        </div>
+
+        <!-- Barre basse de validation d'un lieu -->
+        <div class="bg-white border-t border-slate-200 p-3 sm:p-4 shrink-0 flex flex-col md:flex-row items-stretch md:items-center gap-3 z-20">
+          <div class="flex-1 min-w-0">
+            <label for="admin-place-name" class="block text-[11px] font-semibold text-slate-500 mb-1">Nom du lieu</label>
+            <input
+              id="admin-place-name"
+              type="text"
+              placeholder="Ex : Agence Aizenay, Site Client..."
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-ccs-accent focus:ring-4 focus:ring-ccs-accent/15 focus:outline-none text-sm"
+            />
           </div>
-        </div>
-
-        <!-- Carte Leaflet Optimisation -->
-        <div class="flex-1 relative min-h-[400px]">
-          <div id="opti-map" class="w-full h-full min-h-[400px]"></div>
-        </div>
-      </section>
-    </main>
-
-    <!-- =======================================================
-         VUE 2 : ADMINISTRATION (Protégée par code admin)
-    ======================================================== -->
-    <main id="view-admin" class="hidden flex-1 flex-col lg:flex-row overflow-hidden">
-      <!-- Fenêtre verticale gauche : Liste des lieux sauvegardés avec Supprimer -->
-      <aside class="w-full lg:w-80 xl:w-96 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-60 lg:max-h-full shrink-0">
-        <div class="p-3.5 border-b border-slate-100 bg-ccs-bg/60 flex items-center justify-between">
-          <div>
-            <h2 class="text-sm font-bold text-ccs-primary">Base des lieux</h2>
-            <p class="text-[11px] text-slate-500">Liste sauvegardée dans l'application</p>
-          </div>
-          <span id="admin-places-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-ccs-primary text-white">0</span>
-        </div>
-
-        <div id="admin-places-list" class="flex-1 overflow-y-auto p-2.5 space-y-2">
-          <!-- Injecté dynamiquement -->
-        </div>
-      </aside>
-
-      <!-- Zone droite : Bandeau recherche + Carte + Bandeau validation en bas -->
-      <section class="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <!-- Bandeau de recherche d'adresse en haut -->
-        <div class="bg-white border-b border-slate-200 p-3 sm:p-4 shrink-0 z-20">
-          <form id="admin-search-form" class="flex flex-col sm:flex-row gap-2 relative">
-            <div class="relative flex-1">
-              <svg class="w-4 h-4 text-ccs-accent absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
-              </svg>
-              <input
-                id="admin-search-input"
-                type="text"
-                autocomplete="off"
-                placeholder="Rechercher un lieu ou une adresse exacte..."
-                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-ccs-accent focus:ring-4 focus:ring-ccs-accent/15 focus:outline-none text-sm"
-              />
-              <!-- Suggestions autocomplétion -->
-              <div id="admin-suggestions" class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl hidden max-h-60 overflow-y-auto z-50"></div>
+          <div class="flex-[1.4] min-w-0">
+            <span class="block text-[11px] font-semibold text-slate-500 mb-1">Adresse sélectionnée sur la carte</span>
+            <div id="admin-selected-address" class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 truncate">
+              Aucun lieu sélectionné (recherchez ou cliquez sur la carte)
             </div>
+          </div>
+          <div class="md:self-end shrink-0">
             <button
-              type="submit"
-              class="bg-ccs-primary hover:bg-ccs-accent text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 shrink-0"
+              id="admin-save-place-btn"
+              type="button"
+              class="w-full md:w-auto bg-ccs-primary hover:bg-ccs-accent text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-sm transition"
             >
-              Rechercher
+              Valider et enregistrer
             </button>
-          </form>
-          <p class="text-[11px] text-slate-500 mt-1.5">Astuce : vous pouvez aussi cliquer sur la carte ou déplacer le marqueur bleu pour ajuster la position exacte.</p>
-        </div>
-
-        <!-- Carte Leaflet Admin -->
-        <div class="flex-1 relative min-h-[400px]">
-          <div id="admin-map" class="w-full h-full min-h-[400px]"></div>
-        </div>
-
-        <!-- Bandeau bas : Nom du lieu + Adresse sélectionnée + Bouton Valider -->
-        <div class="bg-white border-t border-slate-200 p-3 sm:p-4 shrink-0 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] z-20">
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div class="md:col-span-4">
-              <label for="admin-place-name" class="block text-xs font-bold text-slate-700 mb-1">Nom du lieu *</label>
-              <input
-                id="admin-place-name"
-                type="text"
-                placeholder="Ex : Agence Aizenay, Dépôt Nord..."
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-ccs-accent focus:ring-4 focus:ring-ccs-accent/15 focus:outline-none text-sm"
-              />
-            </div>
-
-            <div class="md:col-span-5">
-              <label class="block text-xs font-bold text-slate-700 mb-1">Adresse exacte sélectionnée</label>
-              <div id="admin-selected-address" class="w-full px-3.5 py-2.5 rounded-xl bg-ccs-bg border border-slate-200 text-sm text-slate-600 truncate">
-                Aucun lieu sélectionné pour le moment
-              </div>
-            </div>
-
-            <div class="md:col-span-3">
-              <button
-                id="admin-save-place-btn"
-                type="button"
-                class="w-full bg-ccs-primary hover:bg-ccs-accent text-white font-semibold text-sm py-2.5 px-4 rounded-xl shadow-md shadow-ccs-primary/20 transition flex items-center justify-center gap-2"
-              >
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-                </svg>
-                Valider et enregistrer
-              </button>
-            </div>
           </div>
         </div>
       </section>
@@ -923,6 +852,13 @@ function doPost(e) {
           toast.classList.add('hidden');
           toast.classList.remove('flex');
         }, 3200);
+      }
+
+      function setGsheetStatus(text, isError = false) {
+        const el = document.getElementById('gsheet-status');
+        if (!el) return;
+        el.textContent = text;
+        el.className = isError ? 'text-red-600 font-medium' : 'text-slate-500';
       }
 
       async function searchAddressNominatim(query) {
