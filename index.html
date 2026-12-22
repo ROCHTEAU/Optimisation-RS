@@ -1012,15 +1012,15 @@ function doPost(e) {
         }
       }
 
-      function setGsheetStatus(text, isError = false) {
-        const el = document.getElementById('gsheet-status');
-        if (!el) return;
-        el.textContent = text;
-        el.className = isError ? 'text-[10px] text-red-600 font-medium' : 'text-[10px] text-slate-500';
+      function normalizeGsheetUrl(rawUrl) {
+        const trimmed = (rawUrl || '').trim();
+        if (!trimmed) return '';
+        if (/^https?:\/\//i.test(trimmed)) return trimmed;
+        return 'https://' + trimmed;
       }
 
       function toGoogleSheetCsvUrl(url) {
-        const trimmed = (url || '').trim();
+        const trimmed = normalizeGsheetUrl(url);
         if (!trimmed) return '';
         if (trimmed.includes('output=csv') || trimmed.includes('tqx=out:csv') || trimmed.endsWith('.csv')) {
           return trimmed;
@@ -1323,7 +1323,9 @@ function doPost(e) {
       }
 
       document.getElementById('gsheet-save-load-btn').addEventListener('click', () => {
-        gsheetUrl = gsheetUrlInput.value.trim();
+        const normalized = normalizeGsheetUrl(gsheetUrlInput.value);
+        gsheetUrlInput.value = normalized;
+        gsheetUrl = normalized;
         localStorage.setItem(GSHEET_URL_STORAGE_KEY, gsheetUrl);
         if (!gsheetUrl) {
           startAutoSyncTimer();
@@ -1332,11 +1334,15 @@ function doPost(e) {
           return;
         }
         startAutoSyncTimer();
+        setGsheetStatus('URL enregistrée. Chargement en cours...');
+        showToast('URL Google Sheet enregistrée', 'success');
         loadPlacesFromGoogleSheet(gsheetUrl, true);
       });
 
       document.getElementById('gsheet-sync-btn').addEventListener('click', async () => {
-        gsheetUrl = gsheetUrlInput.value.trim();
+        const normalized = normalizeGsheetUrl(gsheetUrlInput.value);
+        gsheetUrlInput.value = normalized;
+        gsheetUrl = normalized;
         if (!gsheetUrl) {
           showToast('Veuillez d’abord saisir une URL Google Sheet.', 'error');
           return;
