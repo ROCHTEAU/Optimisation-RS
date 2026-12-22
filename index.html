@@ -313,24 +313,88 @@
   </div>
 
   <!-- =========================================================
-       APPLICATION PRINCIPALE
+       MODALE AIDE GOOGLE APPS SCRIPT
   ========================================================== -->
-  <div id="app-shell" class="hidden flex-col h-screen w-full overflow-hidden">
+  <div id="gsheet-help-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl p-6 border border-slate-100 max-h-[90vh] flex flex-col">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <h3 class="text-base font-bold text-ccs-primary">Script Google Apps Script (Synchronisation Temps Réel)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Permet à l'application de lire et d'écrire automatiquement dans votre Google Sheet partagée.</p>
+        </div>
+        <button id="gsheet-help-close" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
 
-    <!-- BARRE DE NAVIGATION SUPÉRIEURE -->
-    <header class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 shrink-0 shadow-sm z-20">
-      <!-- Logo & Titre -->
-      <div class="flex items-center gap-3 min-w-0">
+      <ol class="text-xs text-slate-600 space-y-1.5 list-decimal list-inside mb-3 bg-ccs-bg p-3 rounded-xl border border-slate-200">
+        <li>Créez une Google Sheet avec les colonnes en ligne 1 : <strong>id | name | address | lat | lng</strong></li>
+        <li>Allez dans <strong>Extensions &rarr; Apps Script</strong> et collez le code ci-dessous.</li>
+        <li>Cliquez sur <strong>Déployer &rarr; Nouveau déploiement</strong>, choisissez <strong>Application Web</strong>.</li>
+        <li>Accès : <strong>Tout le monde</strong>. Déployez puis copiez l'URL <code>https://script.google.com/macros/s/.../exec</code> dans l'administration.</li>
+      </ol>
+
+      <pre id="gsheet-script-code" class="flex-1 overflow-auto bg-slate-900 text-slate-100 text-[11px] leading-relaxed p-4 rounded-xl font-mono select-all">function doGet() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  const rows = sheet.getDataRange().getValues();
+  const data = rows.slice(1).filter(r => r[1]).map(r => ({
+    id: String(r[0] || ('gs-' + Math.random().toString(36).slice(2, 9))),
+    name: String(r[1]),
+    address: String(r[2] || ''),
+    lat: parseFloat(r[3]),
+    lng: parseFloat(r[4])
+  }));
+  return ContentService
+    .createTextOutput(JSON.stringify({ status: 'ok', places: data }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  const payload = JSON.parse(e.postData.contents);
+  const places = payload.places || [];
+  sheet.clearContents();
+  sheet.appendRow(['id', 'name', 'address', 'lat', 'lng']);
+  places.forEach(p => {
+    sheet.appendRow([p.id, p.name, p.address, p.lat, p.lng]);
+  });
+  return ContentService
+    .createTextOutput(JSON.stringify({ status: 'ok', count: places.length }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+
+      <div class="flex items-center justify-end gap-2 mt-4">
+        <button id="gsheet-copy-script-btn" type="button" class="px-4 py-2 rounded-xl bg-ccs-primary hover:bg-ccs-accent text-white text-xs font-semibold shadow transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+          </svg>
+          Copier le script
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       APPLICATION PRINCIPALE (cachée tant que verrouillée)
+  ========================================================== -->
+  <div id="app-shell" class="hidden flex-1 flex-col h-screen overflow-hidden">
+    <!-- En-tête CCS Service Attitude -->
+    <header class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shrink-0 z-30 shadow-sm">
+      <div class="flex items-center gap-2.5 min-w-0">
         <svg viewBox="0 0 280 155" class="h-9 sm:h-10 w-auto shrink-0" aria-label="CCS Service Attitude">
           <path d="M98 14 C36 22, 12 68, 22 108 C30 132, 52 142, 74 146" fill="none" stroke="#0072C6" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M98 14 C122 12, 142 18, 158 30" fill="none" stroke="#004A8F" stroke-width="3.5" stroke-linecap="round" opacity="0.6"/>
           <text x="148" y="88" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="78" fill="#004A8F" text-anchor="middle" letter-spacing="-3">CCS</text>
           <rect x="64" y="102" width="168" height="28" rx="4" fill="#004A8F"/>
+          <rect x="64" y="102" width="168" height="6" rx="2" fill="#0072C6" opacity="0.5"/>
           <text x="148" y="121.5" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="14.5" fill="#FFFFFF" text-anchor="middle" letter-spacing="1.2">SERVICE ATTITUDE</text>
           <line x1="264" y1="12" x2="264" y2="144" stroke="#0072C6" stroke-width="5" stroke-linecap="round"/>
         </svg>
-        <div class="hidden sm:block border-l border-slate-200 pl-3">
-          <h1 class="text-sm sm:text-base font-extrabold text-ccs-primary leading-tight">Optimisation RS</h1>
-          <p class="text-[11px] text-slate-500 leading-tight">Gestion des sites &amp; trajets optimisés</p>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold text-ccs-primary truncate leading-tight">Optimisation RS</h1>
+          <p class="text-[10px] sm:text-[11px] text-slate-500 hidden sm:block truncate">Gestion &amp; optimisation des déplacements</p>
         </div>
       </div>
 
@@ -375,33 +439,210 @@
 
     <!-- =======================================================
          VUE 1 : OPTIMISATION DES DÉPLACEMENTS (Libre accès)
+         Mise en page en 3 colonnes : Sites | Carte | Classement
     ======================================================== -->
     <main id="view-opti" class="flex-1 flex flex-col lg:flex-row overflow-hidden">
-      <!-- Fenêtre verticale gauche : Liste des lieux à cocher -->
-      <aside class="w-full lg:w-80 xl:w-96 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-60 lg:max-h-full shrink-0">
+      <!-- COLONNE GAUCHE : Liste épurée des sites (case à cocher + nom uniquement) -->
+      <aside class="w-full lg:w-64 xl:w-72 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-52 lg:max-h-full shrink-0">
         <div class="p-3.5 border-b border-slate-100 flex items-center justify-between gap-2 bg-ccs-bg/60">
           <div>
-            <h2 class="text-sm font-bold text-ccs-primary">Lieux enregistrés</h2>
-            <p class="text-[11px] text-slate-500">Cochez les points de départ à comparer</p>
+            <h2 class="text-sm font-bold text-ccs-primary">Sites enregistrés</h2>
+            <p class="text-[11px] text-slate-500">Cochez les sites à comparer</p>
           </div>
-          <div class="flex items-center gap-1.5">
-            <button id="opti-check-all" type="button" class="text-[11px] font-semibold text-ccs-accent hover:underline px-1.5 py-1 rounded">Tout cocher</button>
+          <div class="flex items-center gap-1">
+            <button id="opti-check-all" type="button" class="text-[11px] font-semibold text-ccs-accent hover:underline px-1 py-0.5 rounded">Tout</button>
             <span class="text-slate-300">|</span>
-            <button id="opti-uncheck-all" type="button" class="text-[11px] font-semibold text-slate-500 hover:underline px-1.5 py-1 rounded">Aucun</button>
+            <button id="opti-uncheck-all" type="button" class="text-[11px] font-semibold text-slate-500 hover:underline px-1 py-0.5 rounded">Aucun</button>
           </div>
         </div>
 
-        <div id="opti-places-list" class="flex-1 overflow-y-auto p-2.5 space-y-2">
-          <!-- Injecté dynamiquement -->
+        <div id="opti-places-list" class="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+          <!-- Injecté dynamiquement : uniquement case à cocher + nom -->
+        </div>
+      </aside>
+
+      <!-- COLONNE CENTRALE : Bandeau recherche en haut + Carte Leaflet en bas -->
+      <section class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <!-- Bandeau de recherche d'adresse cible -->
+        <div class="bg-white border-b border-slate-200 p-3 sm:p-4 shrink-0 z-20">
+          <form id="opti-search-form" class="flex flex-col sm:flex-row gap-2 relative">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-red-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1112 6a2.5 2.5 0 010 5.5z"/>
+              </svg>
+              <input
+                id="opti-search-input"
+                type="text"
+                autocomplete="off"
+                placeholder="Rechercher l'adresse de destination (point rouge)..."
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-ccs-accent focus:ring-4 focus:ring-ccs-accent/15 focus:outline-none text-sm"
+              />
+              <!-- Suggestions autocomplétion -->
+              <div id="opti-suggestions" class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl hidden max-h-60 overflow-y-auto z-50"></div>
+            </div>
+            <button
+              type="submit"
+              class="bg-ccs-primary hover:bg-ccs-accent text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 shrink-0"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+              </svg>
+              Rechercher
+            </button>
+          </form>
+
+          <!-- Légende rapide -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2.5 text-[11px] text-slate-600">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span> Destination recherchée</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-ccs-accent inline-block"></span> Sites cochés</span>
+            <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded-full bg-green-600 inline-block"></span> Trajet le plus rapide</span>
+            <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded-full bg-ccs-accent inline-block"></span> Autres trajets</span>
+            <span id="opti-loading-indicator" class="hidden ml-auto text-ccs-accent font-semibold">Calcul des itinéraires en cours...</span>
+          </div>
         </div>
 
-        <!-- Résumé des trajets en bas du panneau gauche (desktop) -->
-        <div id="opti-results-panel" class="border-t border-slate-200 bg-slate-50 p-3 max-h-56 overflow-y-auto hidden">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Classement des trajets</h3>
-            <span id="opti-results-count" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-ccs-light text-ccs-primary"></span>
+        <!-- Carte Leaflet Optimisation -->
+        <div class="flex-1 relative min-h-[380px]">
+          <div id="opti-map" class="w-full h-full min-h-[380px]"></div>
+        </div>
+      </section>
+
+      <!-- COLONNE DROITE : Classement des trajets -->
+      <aside id="opti-results-panel" class="w-full lg:w-72 xl:w-80 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col max-h-60 lg:max-h-full shrink-0">
+        <div class="p-3.5 border-b border-slate-100 bg-ccs-bg/60 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-ccs-primary">Classement des trajets</h2>
+            <p class="text-[11px] text-slate-500">Du plus rapide au plus lent</p>
           </div>
-          <div id="opti-results-list" class="space-y-1.5"></div>
+          <span id="opti-results-count" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-ccs-light text-ccs-primary">0</span>
+        </div>
+
+        <div id="opti-results-list" class="flex-1 overflow-y-auto p-2.5 space-y-2">
+          <div class="text-center py-8 px-4 text-xs text-slate-400">
+            Recherchez une adresse de destination pour afficher le classement des trajets.
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- =======================================================
+         VUE 2 : ADMINISTRATION (Protégée par code admin)
+    ======================================================== -->
+    <main id="view-admin" class="hidden flex-1 flex-col lg:flex-row overflow-hidden">
+      <!-- Fenêtre verticale gauche : Liste des lieux sauvegardés + Sécurité + Google Sheets -->
+      <aside class="w-full lg:w-80 xl:w-96 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-72 lg:max-h-full shrink-0 overflow-hidden">
+        <div class="p-3.5 border-b border-slate-100 bg-ccs-bg/60 flex items-center justify-between shrink-0">
+          <div>
+            <h2 class="text-sm font-bold text-ccs-primary">Base des lieux</h2>
+            <p class="text-[11px] text-slate-500">Liste sauvegardée dans l'application</p>
+          </div>
+          <span id="admin-places-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-ccs-primary text-white">0</span>
+        </div>
+
+        <!-- Contenu défilable du panneau gauche Admin -->
+        <div class="flex-1 overflow-y-auto">
+          <div id="admin-places-list" class="p-2.5 space-y-2">
+            <!-- Injecté dynamiquement -->
+          </div>
+
+          <!-- SECTION : Synchronisation Google Sheets -->
+          <div class="border-t border-slate-200 p-3.5 bg-slate-50/70 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-bold text-ccs-primary flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-green-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                </svg>
+                Synchronisation Google Sheets
+              </h3>
+              <button
+                id="gsheet-help-btn"
+                type="button"
+                class="text-[10px] font-semibold text-ccs-accent hover:underline"
+              >
+                Aide / Script
+              </button>
+            </div>
+
+            <div>
+              <label for="gsheet-url-input" class="block text-[10px] font-semibold text-slate-600 mb-1">
+                URL Google Sheet, CSV publié ou Apps Script
+              </label>
+              <input
+                id="gsheet-url-input"
+                type="url"
+                placeholder="https://docs.google.com/spreadsheets/d/..."
+                class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:border-ccs-accent focus:outline-none text-xs bg-white"
+              />
+            </div>
+
+            <div class="flex gap-1.5">
+              <button
+                id="gsheet-save-load-btn"
+                type="button"
+                class="flex-1 py-2 px-2.5 rounded-lg bg-ccs-primary hover:bg-ccs-accent text-white text-[11px] font-semibold transition"
+              >
+                Enregistrer &amp; Charger
+              </button>
+              <button
+                id="gsheet-sync-btn"
+                type="button"
+                title="Synchroniser manuellement maintenant"
+                class="py-2 px-3 rounded-lg border border-ccs-accent text-ccs-accent hover:bg-ccs-light text-[11px] font-semibold transition flex items-center gap-1"
+              >
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                Synchroniser
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[10px]">
+              <p id="gsheet-status" class="text-slate-500">Mode local (aucune feuille configurée).</p>
+              <span class="text-ccs-accent font-medium shrink-0">Auto : 5 min</span>
+            </div>
+          </div>
+
+          <!-- SECTION : Sécurité & Codes d'accès -->
+          <div class="border-t border-slate-200 p-3.5 bg-white space-y-2.5">
+            <h3 class="text-xs font-bold text-ccs-primary flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-ccs-accent shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+              </svg>
+              Sécurité &amp; Codes d'accès
+            </h3>
+
+            <form id="security-codes-form" class="space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label for="new-app-code-input" class="block text-[10px] font-semibold text-slate-600 mb-1">Code global</label>
+                  <input
+                    id="new-app-code-input"
+                    type="password"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    placeholder="Ex : 1234"
+                    class="w-full px-2.5 py-2 rounded-lg border border-slate-200 focus:border-ccs-accent focus:outline-none text-xs text-center font-bold tracking-widest"
+                  />
+                </div>
+                <div>
+                  <label for="new-admin-code-input" class="block text-[10px] font-semibold text-slate-600 mb-1">Code admin</label>
+                  <input
+                    id="new-admin-code-input"
+                    type="password"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    placeholder="Ex : 9999"
+                    class="w-full px-2.5 py-2 rounded-lg border border-slate-200 focus:border-ccs-accent focus:outline-none text-xs text-center font-bold tracking-widest"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-ccs-primary text-white text-[11px] font-semibold transition"
+              >
+                Mettre à jour les codes d'accès
+              </button>
+            </form>
+          </div>
         </div>
       </aside>
 
@@ -553,15 +794,21 @@
       // =====================================================
       // CONFIGURATION & ÉTAT GLOBAL
       // =====================================================
-      const APP_CODE = '1234';
-      const ADMIN_CODE = '9999';
+      const DEFAULT_APP_CODE = '1234';
+      const DEFAULT_ADMIN_CODE = '9999';
       const STORAGE_KEY = 'optimisation_rs_places_v1';
+      const APP_CODE_STORAGE_KEY = 'optimisation_rs_app_code_v1';
+      const ADMIN_CODE_STORAGE_KEY = 'optimisation_rs_admin_code_v1';
+      const GSHEET_URL_STORAGE_KEY = 'optimisation_rs_gsheet_url_v1';
 
-      // Lieux d'exemple en Vendée (autour d'Aizenay) si la liste est vide au premier lancement
+      let appCode = localStorage.getItem(APP_CODE_STORAGE_KEY) || DEFAULT_APP_CODE;
+      let adminCode = localStorage.getItem(ADMIN_CODE_STORAGE_KEY) || DEFAULT_ADMIN_CODE;
+      let gsheetUrl = localStorage.getItem(GSHEET_URL_STORAGE_KEY) || '';
+
       const DEFAULT_PLACES = [
         {
           id: 'default-1',
-          name: 'CCS — Aizenay (Siège)',
+          name: 'Agence Aizenay',
           address: 'Aizenay, 85190, Vendée, France',
           lat: 46.7399,
           lng: -1.6085
@@ -602,6 +849,101 @@
       // =====================================================
       // UTILITAIRES
       // =====================================================
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function createPinIcon(className, size = [28, 28]) {
+        return L.divIcon({
+          className: '',
+          html: `<div class="${className}"></div>`,
+          iconSize: size,
+          iconAnchor: [size[0] / 2, size[1]],
+          popupAnchor: [0, -size[1]]
+        });
+      }
+
+      function getGoogleMapsPlaceUrl(lat, lng) {
+        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat + ',' + lng)}`;
+      }
+
+      function getGoogleMapsDirUrl(fromLat, fromLng, toLat, toLng) {
+        return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(fromLat + ',' + fromLng)}&destination=${encodeURIComponent(toLat + ',' + toLng)}&travelmode=driving`;
+      }
+
+      function formatDistance(meters) {
+        if (meters >= 1000) return (meters / 1000).toFixed(1).replace('.', ',') + ' km';
+        return Math.round(meters) + ' m';
+      }
+
+      function formatDuration(seconds) {
+        const totalMins = Math.round(seconds / 60);
+        if (totalMins < 60) return totalMins + ' min';
+        const h = Math.floor(totalMins / 60);
+        const m = totalMins % 60;
+        return h + ' h' + (m > 0 ? ' ' + String(m).padStart(2, '0') : '');
+      }
+
+      function haversineMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = (v) => (v * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      let toastTimer = null;
+      function showToast(message, type = 'info') {
+        const toast = document.getElementById('toast');
+        const toastMsg = document.getElementById('toast-message');
+        const toastIcon = document.getElementById('toast-icon');
+        if (!toast || !toastMsg || !toastIcon) return;
+
+        toastMsg.textContent = message;
+        if (type === 'success') {
+          toastIcon.innerHTML = '<span class="inline-block w-2.5 h-2.5 rounded-full bg-green-400"></span>';
+        } else if (type === 'error') {
+          toastIcon.innerHTML = '<span class="inline-block w-2.5 h-2.5 rounded-full bg-red-400"></span>';
+        } else {
+          toastIcon.innerHTML = '<span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400"></span>';
+        }
+
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 3200);
+      }
+
+      async function searchAddressNominatim(query) {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&addressdetails=1&countrycodes=fr&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url, { headers: { 'Accept-Language': 'fr' } });
+        if (!res.ok) throw new Error('Nominatim error');
+        return await res.json();
+      }
+
+      async function reverseGeocode(lat, lng) {
+        try {
+          const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`;
+          const res = await fetch(url, { headers: { 'Accept-Language': 'fr' } });
+          if (!res.ok) throw new Error('Reverse geocode error');
+          const data = await res.json();
+          return data.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        } catch {
+          return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        }
+      }
+
       function loadPlaces() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -628,141 +970,176 @@
         } catch (err) {
           console.error('Erreur sauvegarde localStorage:', err);
         }
-      }
-
-      let toastTimer = null;
-      function showToast(message, type = 'info') {
-        const toast = document.getElementById('toast');
-        const msgEl = document.getElementById('toast-message');
-        const iconEl = document.getElementById('toast-icon');
-
-        msgEl.textContent = message;
-        if (type === 'success') {
-          toast.className = 'fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-green-600 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl';
-          iconEl.textContent = '✓';
-        } else if (type === 'error') {
-          toast.className = 'fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-red-600 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl';
-          iconEl.textContent = '⚠';
-        } else {
-          toast.className = 'fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-ccs-primary text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl';
-          iconEl.textContent = 'ℹ';
+        // Si une Web App Apps Script est configurée, pousser automatiquement les modifications
+        if (gsheetUrl && gsheetUrl.includes('script.google.com/macros/')) {
+          pushPlacesToAppsScript(gsheetUrl, false);
         }
-
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          toast.classList.add('hidden');
-        }, 3200);
       }
-
-      function formatDuration(seconds) {
-        const mins = Math.round(seconds / 60);
-        if (mins < 60) return `${mins} min`;
-        const h = Math.floor(mins / 60);
-        const m = mins % 60;
-        return m > 0 ? `${h} h ${m} min` : `${h} h`;
-      }
-
-      function formatDistance(meters) {
-        const km = meters / 1000;
-        return km >= 10 ? `${km.toFixed(1)} km` : `${km.toFixed(2)} km`;
-      }
-
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
-      }
-
-      // Calcul distance à vol d'oiseau (Haversine) pour fallback réseau
-      function haversineMeters(lat1, lon1, lat2, lon2) {
-        const R = 6371000;
-        const dLat = (lat2 - lat1) * Math.PI / 180;
-        const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a = Math.sin(dLat / 2) ** 2 +
-          Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-          Math.sin(dLon / 2) ** 2;
-        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      }
-
-      // Icônes Leaflet personnalisées
-      function createPinIcon(colorClass, size = [28, 28]) {
-        return L.divIcon({
-          className: '',
-          html: `<div class="${colorClass}"></div>`,
-          iconSize: size,
-          iconAnchor: [size[0] / 2, size[1]],
-          popupAnchor: [0, -size[1]]
-        });
-      }
-
-      // Fonds de carte fiables sans clé API (CartoDB Voyager par défaut)
-      function createBaseLayers() {
-        return {
-          'CartoDB Voyager (Clair)': L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap &copy; CARTO',
-            subdomains: 'abcd',
-            maxZoom: 20
-          }),
-          'OpenStreetMap': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap contributors',
-            maxZoom: 19
-          }),
-          'Esri Satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            attribution: 'Tiles &copy; Esri',
-            maxZoom: 19
-          }),
-          'CartoDB Positron (Épuré)': L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap &copy; CARTO',
-            subdomains: 'abcd',
-            maxZoom: 20
-          })
-        };
-      }
-
-      // Lien direct Google Maps pour un lieu ou un itinéraire
-      function getGoogleMapsPlaceUrl(lat, lng) {
-        return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-      }
-
-      function getGoogleMapsDirUrl(fromLat, fromLng, toLat, toLng) {
-        return `https://www.google.com/maps/dir/?api=1&origin=${fromLat},${fromLng}&destination=${toLat},${toLng}`;
-      }
-
-      // Redimensionnement sécurisé des cartes
-      function refreshVisibleMaps() {
-        setTimeout(() => {
-          if (optiMap && !viewOpti.classList.contains('hidden')) {
-            optiMap.invalidateSize();
-          }
-          if (adminMap && !viewAdmin.classList.contains('hidden')) {
-            adminMap.invalidateSize();
-          }
-        }, 150);
-      }
-
-      window.addEventListener('resize', refreshVisibleMaps);
 
       // =====================================================
-      // API NOMINATIM (Recherche d'adresses & géocodage inverse)
+      // SYNCHRONISATION GOOGLE SHEETS (CSV & APPS SCRIPT)
       // =====================================================
-      async function searchAddressNominatim(query) {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=fr&q=${encodeURIComponent(query)}`;
-        const res = await fetch(url, { headers: { 'Accept-Language': 'fr' } });
-        if (!res.ok) throw new Error('Erreur Nominatim');
-        return await res.json();
+      const AUTO_SYNC_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+      let autoSyncTimer = null;
+
+      function formatTimeNow() {
+        return new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       }
 
-      async function reverseGeocode(lat, lng) {
+      function startAutoSyncTimer() {
+        if (autoSyncTimer) {
+          clearInterval(autoSyncTimer);
+          autoSyncTimer = null;
+        }
+        if (!gsheetUrl) return;
+        autoSyncTimer = setInterval(() => {
+          if (gsheetUrl) {
+            syncGoogleSheet(gsheetUrl, false);
+          }
+        }, AUTO_SYNC_INTERVAL_MS);
+      }
+
+      async function syncGoogleSheet(url, showFeedback = true) {
+        const trimmed = (url || '').trim();
+        if (!trimmed) {
+          if (showFeedback) showToast('Veuillez d’abord saisir une URL Google Sheet.', 'error');
+          return;
+        }
+        if (trimmed.includes('script.google.com/macros/')) {
+          await pushPlacesToAppsScript(trimmed, showFeedback);
+        } else {
+          await loadPlacesFromGoogleSheet(trimmed, showFeedback);
+        }
+      }
+
+      function setGsheetStatus(text, isError = false) {
+        const el = document.getElementById('gsheet-status');
+        if (!el) return;
+        el.textContent = text;
+        el.className = isError ? 'text-[10px] text-red-600 font-medium' : 'text-[10px] text-slate-500';
+      }
+
+      function toGoogleSheetCsvUrl(url) {
+        const trimmed = (url || '').trim();
+        if (!trimmed) return '';
+        if (trimmed.includes('output=csv') || trimmed.includes('tqx=out:csv') || trimmed.endsWith('.csv')) {
+          return trimmed;
+        }
+        const match = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+        if (match && match[1]) {
+          return `https://docs.google.com/spreadsheets/d/${match[1]}/gviz/tq?tqx=out:csv`;
+        }
+        return trimmed;
+      }
+
+      function parseCsvLine(line) {
+        const result = [];
+        let current = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+              current += '"';
+              i++;
+            } else {
+              inQuotes = !inQuotes;
+            }
+          } else if (ch === ',' && !inQuotes) {
+            result.push(current.trim());
+            current = '';
+          } else {
+            current += ch;
+          }
+        }
+        result.push(current.trim());
+        return result;
+      }
+
+      async function loadPlacesFromGoogleSheet(url, showFeedback = true) {
+        const trimmed = (url || '').trim();
+        if (!trimmed) {
+          setGsheetStatus('Mode local (aucune feuille configurée).');
+          return false;
+        }
+        setGsheetStatus('Chargement depuis Google Sheets...');
         try {
-          const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`;
-          const res = await fetch(url, { headers: { 'Accept-Language': 'fr' } });
-          if (!res.ok) return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-          const data = await res.json();
-          return data.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-        } catch {
-          return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+          if (trimmed.includes('script.google.com/macros/')) {
+            const res = await fetch(trimmed);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            const incoming = Array.isArray(data.places) ? data.places : (Array.isArray(data) ? data : []);
+            const valid = incoming.filter(p => p && p.name && !isNaN(parseFloat(p.lat)) && !isNaN(parseFloat(p.lng)))
+              .map((p, idx) => ({
+                id: p.id ? String(p.id) : ('gs-' + idx + '-' + Date.now()),
+                name: String(p.name),
+                address: String(p.address || ''),
+                lat: parseFloat(p.lat),
+                lng: parseFloat(p.lng)
+              }));
+            places = valid;
+          } else {
+            const csvUrl = toGoogleSheetCsvUrl(trimmed);
+            const res = await fetch(csvUrl);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const text = await res.text();
+            const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+            if (lines.length < 2) throw new Error('Feuille vide ou sans données');
+            const headers = parseCsvLine(lines[0]).map(h => h.toLowerCase());
+            const idxId = headers.findIndex(h => h.includes('id'));
+            const idxName = headers.findIndex(h => h.includes('name') || h.includes('nom') || h.includes('site') || h.includes('lieu'));
+            const idxAddr = headers.findIndex(h => h.includes('addr') || h.includes('adresse'));
+            const idxLat = headers.findIndex(h => h.includes('lat'));
+            const idxLng = headers.findIndex(h => h.includes('lng') || h.includes('lon'));
+
+            const parsed = [];
+            for (let i = 1; i < lines.length; i++) {
+              const cols = parseCsvLine(lines[i]);
+              const name = idxName >= 0 ? cols[idxName] : cols[1];
+              const lat = parseFloat((idxLat >= 0 ? cols[idxLat] : cols[3] || '').replace(',', '.'));
+              const lng = parseFloat((idxLng >= 0 ? cols[idxLng] : cols[4] || '').replace(',', '.'));
+              if (name && !isNaN(lat) && !isNaN(lng)) {
+                parsed.push({
+                  id: (idxId >= 0 && cols[idxId]) ? cols[idxId] : ('gs-' + i),
+                  name,
+                  address: idxAddr >= 0 ? (cols[idxAddr] || '') : (cols[2] || ''),
+                  lat,
+                  lng
+                });
+              }
+            }
+            if (parsed.length === 0) throw new Error('Aucune ligne valide trouvée');
+            places = parsed;
+          }
+
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(places));
+          checkedPlaceIds = new Set(places.map(p => p.id));
+          renderPlacesLists();
+          updateOptiMapAndRoutes();
+          setGsheetStatus(`Synchronisé à ${formatTimeNow()} (${places.length} site${places.length > 1 ? 's' : ''}).`);
+          if (showFeedback) showToast(`${places.length} site(s) chargé(s) depuis Google Sheets`, 'success');
+          return true;
+        } catch (err) {
+          console.error('Erreur Google Sheets:', err);
+          setGsheetStatus('Erreur de lecture (vérifiez le partage public ou l’URL).', true);
+          if (showFeedback) showToast('Impossible de lire la Google Sheet (fallback local actif).', 'error');
+          return false;
+        }
+      }
+
+      async function pushPlacesToAppsScript(url, showFeedback = false) {
+        try {
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ places })
+          });
+          setGsheetStatus(`Envoyé à ${formatTimeNow()} (${places.length} site${places.length > 1 ? 's' : ''}).`);
+          if (showFeedback) showToast('Liste envoyée vers Google Sheets', 'success');
+        } catch (err) {
+          console.error('Erreur écriture Apps Script:', err);
+          if (showFeedback) showToast('Erreur d’envoi vers Google Sheets.', 'error');
         }
       }
 
@@ -776,25 +1153,27 @@
       const globalPinError = document.getElementById('global-pin-error');
       const appShell = document.getElementById('app-shell');
 
-      globalLockForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        if (globalPinInput.value.trim() === APP_CODE) {
-          globalPinError.classList.add('hidden');
-          globalPinInput.value = '';
-          globalLockScreen.classList.add('hidden');
-          appShell.classList.remove('hidden');
-          appShell.classList.add('flex');
-          initOptiMap();
-          renderPlacesLists();
-          refreshVisibleMaps();
-        } else {
-          globalPinError.classList.remove('hidden');
-          globalLockCard.classList.remove('animate-shake');
-          void globalLockCard.offsetWidth;
-          globalLockCard.classList.add('animate-shake');
-          globalPinInput.select();
-        }
-      });
+      // Fonds de carte fiables sans blocage : Esri (Plan par défaut, Satellite, Topographique, Gris clair)
+      function createBaseLayers() {
+        return {
+          'Esri Plan (Défaut)': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19
+          }),
+          'Esri Satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19
+          }),
+          'Esri Topographique': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19
+          }),
+          'Esri Gris clair': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 16
+          })
+        };
+      }
 
       document.getElementById('lock-app-btn').addEventListener('click', () => {
         isAdminUnlocked = false;
@@ -811,6 +1190,36 @@
       const navAdminBtn = document.getElementById('nav-admin-btn');
       const viewOpti = document.getElementById('view-opti');
       const viewAdmin = document.getElementById('view-admin');
+
+      const adminAuthModal = document.getElementById('admin-auth-modal');
+      const adminAuthCard = document.getElementById('admin-auth-card');
+      const adminAuthForm = document.getElementById('admin-auth-form');
+      const adminPinInput = document.getElementById('admin-pin-input');
+      const adminPinError = document.getElementById('admin-pin-error');
+
+      function refreshVisibleMaps() {
+        setTimeout(() => {
+          if (optiMap && !viewOpti.classList.contains('hidden')) {
+            optiMap.invalidateSize();
+          }
+          if (adminMap && !viewAdmin.classList.contains('hidden')) {
+            adminMap.invalidateSize();
+          }
+        }, 150);
+      }
+
+      navOptiBtn.addEventListener('click', () => switchTab('opti'));
+      navAdminBtn.addEventListener('click', () => {
+        if (isAdminUnlocked) {
+          switchTab('admin');
+        } else {
+          adminPinError.classList.add('hidden');
+          adminPinInput.value = '';
+          adminAuthModal.classList.remove('hidden');
+          adminAuthModal.classList.add('flex');
+          adminPinInput.focus();
+        }
+      });
 
       function switchTab(tab) {
         if (tab === 'opti') {
@@ -837,24 +1246,26 @@
         }
       }
 
-      navOptiBtn.addEventListener('click', () => switchTab('opti'));
-
-      // Modale authentification Admin
-      const adminAuthModal = document.getElementById('admin-auth-modal');
-      const adminAuthCard = document.getElementById('admin-auth-card');
-      const adminAuthForm = document.getElementById('admin-auth-form');
-      const adminPinInput = document.getElementById('admin-pin-input');
-      const adminPinError = document.getElementById('admin-pin-error');
-
-      navAdminBtn.addEventListener('click', () => {
-        if (isAdminUnlocked) {
-          switchTab('admin');
+      globalLockForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (globalPinInput.value.trim() === appCode) {
+          globalPinError.classList.add('hidden');
+          globalPinInput.value = '';
+          globalLockScreen.classList.add('hidden');
+          appShell.classList.remove('hidden');
+          appShell.classList.add('flex');
+          initOptiMap();
+          renderPlacesLists();
+          refreshVisibleMaps();
+          if (gsheetUrl) {
+            loadPlacesFromGoogleSheet(gsheetUrl, false);
+          }
         } else {
-          adminPinError.classList.add('hidden');
-          adminPinInput.value = '';
-          adminAuthModal.classList.remove('hidden');
-          adminAuthModal.classList.add('flex');
-          setTimeout(() => adminPinInput.focus(), 50);
+          globalPinError.classList.remove('hidden');
+          globalLockCard.classList.remove('animate-shake');
+          void globalLockCard.offsetWidth;
+          globalLockCard.classList.add('animate-shake');
+          globalPinInput.select();
         }
       });
 
@@ -865,7 +1276,7 @@
 
       adminAuthForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        if (adminPinInput.value.trim() === ADMIN_CODE) {
+        if (adminPinInput.value.trim() === adminCode) {
           isAdminUnlocked = true;
           adminAuthModal.classList.add('hidden');
           adminAuthModal.classList.remove('flex');
@@ -878,6 +1289,82 @@
           adminAuthCard.classList.add('animate-shake');
           adminPinInput.select();
         }
+      });
+
+      // =====================================================
+      // GESTION DES CODES D'ACCÈS & GOOGLE SHEETS (ADMIN)
+      // =====================================================
+      document.getElementById('security-codes-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newApp = document.getElementById('new-app-code-input').value.trim();
+        const newAdmin = document.getElementById('new-admin-code-input').value.trim();
+        if (!newApp && !newAdmin) {
+          showToast('Saisissez au moins un nouveau code à modifier.', 'error');
+          return;
+        }
+        if (newApp) {
+          appCode = newApp;
+          localStorage.setItem(APP_CODE_STORAGE_KEY, appCode);
+          document.getElementById('new-app-code-input').value = '';
+        }
+        if (newAdmin) {
+          adminCode = newAdmin;
+          localStorage.setItem(ADMIN_CODE_STORAGE_KEY, adminCode);
+          document.getElementById('new-admin-code-input').value = '';
+        }
+        showToast('Codes d’accès mis à jour et sauvegardés !', 'success');
+      });
+
+      const gsheetUrlInput = document.getElementById('gsheet-url-input');
+      gsheetUrlInput.value = gsheetUrl;
+      if (gsheetUrl) {
+        setGsheetStatus('Feuille configurée (synchro auto toutes les 5 min).');
+        startAutoSyncTimer();
+      }
+
+      document.getElementById('gsheet-save-load-btn').addEventListener('click', () => {
+        gsheetUrl = gsheetUrlInput.value.trim();
+        localStorage.setItem(GSHEET_URL_STORAGE_KEY, gsheetUrl);
+        if (!gsheetUrl) {
+          startAutoSyncTimer();
+          setGsheetStatus('Mode local (aucune feuille configurée).');
+          showToast('URL Google Sheet effacée — mode local actif.', 'info');
+          return;
+        }
+        startAutoSyncTimer();
+        loadPlacesFromGoogleSheet(gsheetUrl, true);
+      });
+
+      document.getElementById('gsheet-sync-btn').addEventListener('click', async () => {
+        gsheetUrl = gsheetUrlInput.value.trim();
+        if (!gsheetUrl) {
+          showToast('Veuillez d’abord saisir une URL Google Sheet.', 'error');
+          return;
+        }
+        localStorage.setItem(GSHEET_URL_STORAGE_KEY, gsheetUrl);
+        startAutoSyncTimer();
+        await syncGoogleSheet(gsheetUrl, true);
+      });
+
+      // Modale d'aide Apps Script
+      const gsheetHelpModal = document.getElementById('gsheet-help-modal');
+      document.getElementById('gsheet-help-btn').addEventListener('click', () => {
+        gsheetHelpModal.classList.remove('hidden');
+        gsheetHelpModal.classList.add('flex');
+      });
+      document.getElementById('gsheet-help-close').addEventListener('click', () => {
+        gsheetHelpModal.classList.add('hidden');
+        gsheetHelpModal.classList.remove('flex');
+      });
+      document.getElementById('gsheet-copy-script-btn').addEventListener('click', () => {
+        const codeText = document.getElementById('gsheet-script-code').textContent;
+        const ta = document.createElement('textarea');
+        ta.value = codeText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Script Google Apps Script copié !', 'success');
       });
 
       // =====================================================
@@ -948,33 +1435,22 @@
       function renderOptiPlacesList() {
         const container = document.getElementById('opti-places-list');
         if (places.length === 0) {
-          container.innerHTML = `<div class="text-center py-8 px-4 text-xs text-slate-400">Aucun lieu disponible.<br/>Ajoutez des lieux depuis l'onglet Administration.</div>`;
+          container.innerHTML = `<div class="text-center py-8 px-4 text-xs text-slate-400">Aucun site disponible.<br/>Ajoutez des lieux depuis l'onglet Administration.</div>`;
           return;
         }
 
+        // Affichage épuré : uniquement case à cocher + nom du site (sans adresse ni lien Google Maps)
         container.innerHTML = places.map(place => {
           const isChecked = checkedPlaceIds.has(place.id);
           return `
-            <label class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition shadow-sm ${isChecked ? 'bg-ccs-light/50 border-ccs-accent/50' : 'bg-white border-slate-200 hover:border-slate-300'}">
+            <label class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border cursor-pointer transition shadow-sm ${isChecked ? 'bg-ccs-light/50 border-ccs-accent/50' : 'bg-white border-slate-200 hover:border-slate-300'}">
               <input
                 type="checkbox"
                 data-check-id="${escapeHtml(place.id)}"
                 ${isChecked ? 'checked' : ''}
-                class="mt-0.5 w-4 h-4 rounded accent-[#004A8F] cursor-pointer shrink-0"
+                class="w-4 h-4 rounded accent-[#004A8F] cursor-pointer shrink-0"
               />
-              <div class="min-w-0 flex-1">
-                <div class="text-sm font-bold text-slate-800 truncate">${escapeHtml(place.name)}</div>
-                <div class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(place.address)}</div>
-                <a
-                  href="${getGoogleMapsPlaceUrl(place.lat, place.lng)}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onclick="event.stopPropagation()"
-                  class="inline-flex items-center gap-1 text-[10px] font-semibold text-ccs-accent hover:underline mt-1"
-                >
-                  Google Maps ↗
-                </a>
-              </div>
+              <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(place.name)}</span>
             </label>
           `;
         }).join('');
@@ -1044,7 +1520,7 @@
         if (adminMap) return;
         const baseLayers = createBaseLayers();
         adminMap = L.map('admin-map', {
-          layers: [baseLayers['CartoDB Voyager (Clair)']]
+          layers: [baseLayers['Esri Plan (Défaut)']]
         }).setView([46.7399, -1.6085], 11);
 
         L.control.layers(baseLayers, null, { position: 'topright' }).addTo(adminMap);
@@ -1150,7 +1626,7 @@
         if (optiMap) return;
         const baseLayers = createBaseLayers();
         optiMap = L.map('opti-map', {
-          layers: [baseLayers['CartoDB Voyager (Clair)']]
+          layers: [baseLayers['Esri Plan (Défaut)']]
         }).setView([46.7399, -1.6085], 11);
 
         L.control.layers(baseLayers, null, { position: 'topright' }).addTo(optiMap);
@@ -1291,8 +1767,8 @@
             optiPlaceMarkers.push(m);
             boundsPoints.push([p.lat, p.lng]);
           });
-
-          resultsPanel.classList.add('hidden');
+          resultsCount.textContent = '0';
+          resultsList.innerHTML = `<div class="text-center py-8 px-4 text-xs text-slate-400">Recherchez une adresse de destination et cochez au moins un site pour afficher le classement.</div>`;
           if (boundsPoints.length === 1) optiMap.setView(boundsPoints[0], 14);
           else if (boundsPoints.length > 1) optiMap.fitBounds(boundsPoints, { padding: [50, 50] });
           return;
@@ -1352,15 +1828,15 @@
           boundsPoints.push([r.place.lat, r.place.lng]);
         }
 
-        // Afficher le panneau récapitulatif classé
-        resultsPanel.classList.remove('hidden');
-        resultsCount.textContent = `${routeResults.length} trajet${routeResults.length > 1 ? 's' : ''}`;
+        // Afficher le panneau récapitulatif classé dans la colonne de droite
+        resultsCount.textContent = `${routeResults.length}`;
         resultsList.innerHTML = routeResults.map((r, idx) => {
           const isBest = idx === 0;
           return `
-            <div class="rounded-xl p-2.5 border text-xs flex items-center justify-between gap-2 ${isBest ? 'bg-green-50 border-green-500 text-green-900' : 'bg-white border-slate-200 text-slate-700'}">
+            <div class="rounded-xl p-3 border text-xs flex items-center justify-between gap-2 transition ${isBest ? 'bg-green-50 border-green-500 text-green-900 shadow-sm' : 'bg-white border-slate-200 text-slate-700'}">
               <div class="min-w-0">
-                <div class="font-bold truncate">${isBest ? '★ ' : ''}${escapeHtml(r.place.name)}</div>
+                ${isBest ? '<div class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-white bg-green-600 px-2 py-0.5 rounded-full mb-1">★ Meilleur trajet</div>' : ''}
+                <div class="font-bold truncate">${escapeHtml(r.place.name)}</div>
                 <div class="text-[10px] opacity-75">${r.estimated ? 'Estimation' : 'Trajet routier'}</div>
                 <a
                   href="${getGoogleMapsDirUrl(r.place.lat, r.place.lng, optiTargetLocation.lat, optiTargetLocation.lng)}"
@@ -1368,12 +1844,12 @@
                   rel="noopener noreferrer"
                   class="inline-flex items-center gap-1 text-[10px] font-semibold ${isBest ? 'text-green-700' : 'text-ccs-accent'} hover:underline mt-0.5"
                 >
-                  Google Maps ↗
+                  Itinéraire Google Maps ↗
                 </a>
               </div>
               <div class="text-right shrink-0">
-                <div class="font-extrabold ${isBest ? 'text-green-700' : 'text-ccs-primary'}">${formatDuration(r.duration)}</div>
-                <div class="text-[10px] font-medium">${formatDistance(r.distance)}</div>
+                <div class="text-sm font-extrabold ${isBest ? 'text-green-700' : 'text-ccs-primary'}">${formatDuration(r.duration)}</div>
+                <div class="text-[11px] font-medium">${formatDistance(r.distance)}</div>
               </div>
             </div>
           `;
